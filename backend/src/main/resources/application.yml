@@ -1,0 +1,138 @@
+# HTTP 公共配置；容器或测试运行时可通过 SERVER_PORT 覆盖端口。
+server:
+  port: 8080
+  address: 0.0.0.0
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: enterprise-agent-platform
+  profiles:
+    # demo 是零配置演示环境；真实数据库验证需显式选择 mysql 或 dm。
+    default: demo
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    default-property-inclusion: non_null
+  servlet:
+    multipart:
+      # 与 KnowledgeService 的限制一致：单文件最大 200MB，单次批量上传最大 2GB。
+      max-file-size: 200MB
+      max-request-size: 2GB
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+
+# SecurityConfig 将 OpenAPI 界面和规范接口设为公开，供集成与调试使用。
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+  info:
+    title: Railway Enterprise Agent Platform API
+    description: Multi-tenant Agent orchestration, MCP, RAG, evaluation and enterprise governance.
+    version: 1.0.0
+
+# Actuator 暴露运维探针和指标；仅健康接口公开，详细信息需要授权。
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+
+app:
+  # 基础默认值按生产安全设置；下方演示环境配置会刻意启用演示行为。
+  demo-mode: ${APP_DEMO_MODE:false}
+  # 当前基线使用本地文件系统；生产对象存储和 MinIO 集成尚未实现。
+  upload-dir: ./data/uploads
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  preview:
+    # 非演示模式下，KnowledgeController 会拒绝空密钥、已知默认密钥和过短密钥。
+    secret: ${PREVIEW_SIGNING_SECRET:}
+  auth:
+    token-ttl-hours: 12
+    max-login-attempts: 5
+    lock-minutes: 15
+  runtime:
+    # 硬性边界防止 Agent 工具循环、Token 消耗和阻塞线程数量无限制增长。
+    max-iterations: 6
+    token-budget: 8000
+    timeout-ms: 60000
+    tool-timeout-ms: 10000
+  rag:
+    # 边车重排序为可选项；调用失败时 KnowledgeService 会回退到本地排序。
+    sidecar-enabled: ${RAG_SIDECAR_ENABLED:false}
+    sidecar-url: ${RAG_SIDECAR_URL:http://localhost:8000}
+  audit:
+    hash-algorithm: SHA-256
+
+logging:
+  level:
+    com.railway.agent: INFO
+
+---
+# 零配置演示环境：启动时在内存 H2 数据库中重新创建结构和数据。
+spring:
+  config:
+    activate:
+      on-profile: demo
+  datasource:
+    # MySQL 模式降低兼容性差异；DB_CLOSE_DELAY 使数据库在当前进程期间保持存活。
+    url: jdbc:h2:mem:agent_platform;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  sql:
+    init:
+      schema-locations: classpath:db/demo/schema.sql
+      data-locations: classpath:db/demo/data.sql
+      continue-on-error: false
+
+# 演示环境配置必须位于顶层 app 节点，才能覆盖生产安全默认值。
+app:
+  demo-mode: ${APP_DEMO_MODE:true}
+  preview:
+    secret: ${PREVIEW_SIGNING_SECRET:railway-demo-preview-secret}
+
+---
+# MySQL 8.4 环境配置。除非显式设置 DB_INIT_MODE=always，否则需在外部执行 V1/V2 脚本。
+spring:
+  config:
+    activate:
+      on-profile: mysql
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/agent_platform?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    # 默认凭据仅支持本地评估；生产环境必须通过密钥管理注入凭据。
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  sql:
+    init:
+      mode: ${DB_INIT_MODE:never}
+      schema-locations: classpath:db/migration/mysql/V1__init.sql
+      data-locations: classpath:db/migration/mysql/V2__demo_data.sql
+
+---
+# DM8 环境配置使用生成的兼容 SQL；发布前必须针对目标 DM8 版本验证。
+spring:
+  config:
+    activate:
+      on-profile: dm
+  datasource:
+    url: ${DM_URL:jdbc:dm://localhost:5236/AGENT_PLATFORM}
+    username: ${DM_USERNAME:SYSDBA}
+    password: ${DM_PASSWORD:SYSDBA}
+    driver-class-name: DM.JdbcDriver
+  sql:
+    init:
+      mode: ${DB_INIT_MODE:never}
+      schema-locations: classpath:db/migration/dm/V1__init.sql
+      data-locations: classpath:db/migration/dm/V2__demo_data.sql

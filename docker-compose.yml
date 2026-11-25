@@ -1,0 +1,57 @@
+# 仅用于本地演示的拓扑：H2 数据保存在内存中，此处不部署生产中间件。
+services:
+  backend:
+    build: ./backend
+    environment:
+      # 演示配置选择内置的 H2 结构和数据，并允许使用文档中说明的预览签名密钥。
+      SPRING_PROFILES_ACTIVE: demo
+      SERVER_PORT: 8080
+      APP_DEMO_MODE: "true"
+      # 上传文件保存在命名卷中；内存中的 H2 数据库本身不会持久化。
+      APP_UPLOAD_DIR: /app/data/uploads
+      # Docker DNS 解析边车服务名；Java 在边车不可用时保留本地排序兜底。
+      APP_RAG_SIDECAR_URL: http://rag:8000
+      APP_RAG_SIDECAR_ENABLED: "true"
+      # 本地演示之外必须覆盖此值；生产启动还会校验密钥长度和默认密钥。
+      PREVIEW_SIGNING_SECRET: ${PREVIEW_SIGNING_SECRET:-change-this-preview-secret}
+    ports:
+      - "8080:8080"
+    volumes:
+      - uploads:/app/data/uploads
+    # 前端等待此健康探针通过，避免与后端初始化过程发生竞争。
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    depends_on:
+      rag:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Nginx 提供编译后的 Vue 静态资源，并将 API 与 SSE 流量反向代理到后端。
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # 无状态 Python 能力边车；Java 调用它时无需向宿主机暴露端口。
+  rag:
+    build: ./rag-service
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+# 命名存储可在容器重建后保留，但无法抵御卷删除或数据库故障。
+volumes:
+  uploads:

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <!-- 统一继承 Boot 版本，微服务工程不引用 backend 模块或其 Java 包。 -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/>
+    </parent>
+    <groupId>com.railway</groupId>
+    <artifactId>agent-platform-microservices</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>Railway Agent Platform Microservices</name>
+    <description>Independent ten-service deployment of the enterprise Agent platform</description>
+
+    <modules>
+        <!-- 契约层保持纯 Java，网关与业务服务均可依赖。 -->
+        <module>common-contract</module>
+        <!-- Servlet 业务服务共享基础设施，网关不依赖此模块以避免混入 MVC。 -->
+        <module>service-common</module>
+        <module>openapi-gateway</module>
+        <module>iam-service</module>
+        <module>agent-core</module>
+        <module>mcp-bus</module>
+        <module>rag-service</module>
+        <module>model-gateway</module>
+        <module>audit-security</module>
+        <module>resource-quota</module>
+        <module>job-scheduler</module>
+    </modules>
+
+    <properties>
+        <java.version>17</java.version>
+        <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <spring-cloud-alibaba.version>2025.0.0.0</spring-cloud-alibaba.version>
+        <rocketmq.version>5.5.1</rocketmq.version>
+        <minio.version>8.6.0</minio.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Cloud 与 Boot 4.2 的官方兼容矩阵。 -->
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- Nacos 客户端版本独立于 Nacos 3.3 服务端版本。 -->
+            <dependency>
+                <groupId>com.alibaba.cloud</groupId>
+                <artifactId>spring-cloud-alibaba-dependencies</artifactId>
+                <version>${spring-cloud-alibaba.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- RocketMQ 5.5 兼容 4.x 协议客户端，便于本地 Namesrv 演示。 -->
+            <dependency>
+                <groupId>org.apache.rocketmq</groupId>
+                <artifactId>rocketmq-client</artifactId>
+                <version>${rocketmq.version}</version>
+            </dependency>
+            <!-- MinIO Java SDK 用于文档对象存储，不在启动阶段强制连接。 -->
+            <dependency>
+                <groupId>io.minio</groupId>
+                <artifactId>minio</artifactId>
+                <version>${minio.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- 所有服务模块复用统一的 Boot 可执行 JAR 打包配置。 -->
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+</project>

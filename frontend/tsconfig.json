@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "module": "ESNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+    // Vite 在类型检查阶段解析省略扩展名和符合打包器规范的导入路径。
+    "moduleResolution": "Bundler",
+    // 让 @shared 别名在 vue-tsc 和 Vite 中解析到同一份根目录语言包。
+    "baseUrl": ".",
+    "paths": { "@shared/*": ["../shared/*"] },
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    // 当前基线使用灵活的 API 数据类型；引入 DTO 类型后可逐步开启严格模式。
+    "strict": false,
+    "noEmit": true,
+    // 向 TypeScript 提供 import.meta.env 和 Vite 专属资源类型声明。
+    "types": ["vite/client", "node"]
+  },
+  // 类型检查应用 TS、单文件组件和 Vite 配置，不检查生成的依赖代码。
+  "include": ["src/**/*.ts", "src/**/*.vue", "vite.config.ts"]
+}

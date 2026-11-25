@@ -1,0 +1,5 @@
+# pnpm 10 要求显式信任依赖生命周期脚本；这里仅允许已知构建脚本运行。
+allowBuilds:
+  '@parcel/watcher': true
+  esbuild: true
+  vue-demi: true

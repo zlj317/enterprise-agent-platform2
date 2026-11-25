@@ -1,0 +1,105 @@
+server:
+  port: ${SERVER_PORT:18080}
+spring:
+  application:
+    name: openapi-gateway
+  profiles:
+    default: demo
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            response-timeout: 10m
+            connect-timeout: 5000
+          routes:
+            - id: iam
+              uri: ${IAM_URI:http://127.0.0.1:18101}
+              predicates:
+                - Path=/api/v1/auth/**,/api/v1/tenants,/api/v1/orgs/**,/api/v1/users/**,/api/v1/roles/**,/api/v1/approvals/**,/api/v1/governance/approvals/**
+            - id: agent
+              uri: ${AGENT_URI:http://127.0.0.1:18102}
+              predicates:
+                - Path=/api/v1/agent/**,/api/v2/agent/**,/api/v1/apps/**,/api/v1/prompts/**,/api/v1/memories/**,/api/v1/evaluations/**
+            - id: mcp
+              uri: ${MCP_URI:http://127.0.0.1:18103}
+              predicates:
+                - Path=/api/v1/tools/**,/api/v1/mcp/**
+            - id: rag
+              uri: ${RAG_URI:http://127.0.0.1:18104}
+              predicates:
+                - Path=/api/v1/knowledge/**
+            - id: model
+              uri: ${MODEL_URI:http://127.0.0.1:18105}
+              predicates:
+                - Path=/api/v1/models/**,/api/v1/usage/**
+            - id: audit
+              uri: ${AUDIT_URI:http://127.0.0.1:18106}
+              predicates:
+                - Path=/api/v1/audit/**,/api/v1/risks/**,/api/v1/exports/**,/api/v1/compliance/**
+            - id: quota
+              uri: ${QUOTA_URI:http://127.0.0.1:18107}
+              predicates:
+                - Path=/api/v1/quotas/**,/api/v1/bills/**
+            - id: scheduler
+              uri: ${SCHEDULER_URI:http://127.0.0.1:18108}
+              predicates:
+                - Path=/api/v1/workflows/**,/api/v1/webhooks/**,/api/v1/reports/**,/api/v1/lifecycle/**
+            # 通用资源路径按稳定资源键分流，确保一张表只路由到唯一写入域。
+            - id: iam-resources
+              uri: ${IAM_URI:http://127.0.0.1:18101}
+              predicates:
+                - Path=/api/v1/resources/tenants/**,/api/v1/resources/orgs/**,/api/v1/resources/depts/**,/api/v1/resources/users/**,/api/v1/resources/groups/**,/api/v1/resources/roles/**,/api/v1/resources/data-scopes/**,/api/v1/resources/approvals/**,/api/v1/resources/approval-nodes/**,/api/v1/resources/oauth-clients/**,/api/v1/resources/dicts/**,/api/v1/resources/changes/**
+            - id: agent-resources
+              uri: ${AGENT_URI:http://127.0.0.1:18102}
+              predicates:
+                - Path=/api/v1/resources/apps/**,/api/v1/resources/messages/**,/api/v1/resources/sessions/**,/api/v1/resources/runs/**,/api/v1/resources/app-versions/**,/api/v1/resources/prompt-templates/**,/api/v1/resources/prompt-versions/**,/api/v1/resources/prompt-fragments/**,/api/v1/resources/prompt-experiments/**,/api/v1/resources/memories/**,/api/v1/resources/eval-cases/**,/api/v1/resources/eval-runs/**,/api/v1/resources/eval-results/**
+            - id: mcp-resources
+              uri: ${MCP_URI:http://127.0.0.1:18103}
+              predicates:
+                - Path=/api/v1/resources/mcp-servers/**,/api/v1/resources/tools/**,/api/v1/resources/app-tools/**,/api/v1/resources/tool-grants/**,/api/v1/resources/tool-logs/**
+            - id: rag-resources
+              uri: ${RAG_URI:http://127.0.0.1:18104}
+              predicates:
+                - Path=/api/v1/resources/datasets/**,/api/v1/resources/documents/**,/api/v1/resources/chunks/**
+            - id: model-resources
+              uri: ${MODEL_URI:http://127.0.0.1:18105}
+              predicates:
+                - Path=/api/v1/resources/models/**,/api/v1/resources/model-routes/**,/api/v1/resources/token-usage/**
+            - id: audit-resources
+              uri: ${AUDIT_URI:http://127.0.0.1:18106}
+              predicates:
+                - Path=/api/v1/resources/export-logs/**,/api/v1/resources/risk-rules/**,/api/v1/resources/risk-hits/**,/api/v1/resources/dr-plans/**,/api/v1/resources/compliance-items/**
+            - id: quota-resources
+              uri: ${QUOTA_URI:http://127.0.0.1:18107}
+              predicates:
+                - Path=/api/v1/resources/quotas/**,/api/v1/resources/bills/**
+            - id: scheduler-resources
+              uri: ${SCHEDULER_URI:http://127.0.0.1:18108}
+              predicates:
+                - Path=/api/v1/resources/workflow-tasks/**,/api/v1/resources/lifecycle-policies/**,/api/v1/resources/webhooks/**,/api/v1/resources/archive-logs/**
+    nacos:
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:false}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      config:
+        enabled: ${NACOS_CONFIG_ENABLED:false}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        file-extension: yaml
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+app:
+  service:
+    signing-secret: ${SERVICE_SIGNING_SECRET:railway-microservices-demo-secret-2026}
+  services:
+    iam-service: ${IAM_URL:http://127.0.0.1:18101}
+  gateway:
+    allowed-origins: ${GATEWAY_ALLOWED_ORIGINS:*}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus

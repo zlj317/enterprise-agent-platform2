@@ -1,0 +1,9 @@
+# Agent Core 只覆盖服务身份、端口和编排参数，公共依赖配置由 service-common 提供。
+spring:
+  config:
+    import: classpath:microservices-default.yml
+  application:
+    name: agent-core
+server:
+  port: ${SERVER_PORT:18102}
+  forward-headers-strategy: framework

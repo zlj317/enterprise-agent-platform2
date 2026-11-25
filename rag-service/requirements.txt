@@ -1,0 +1,6 @@
+# ASGI 框架，提供带请求校验的 HTTP 接口和 OpenAPI 元数据。
+fastapi>=0.115,<1
+# 可用于生产环境的 ASGI 服务器，容器入口通过它启动服务。
+uvicorn[standard]>=0.32,<1
+# Pydantic v2 在执行重排序前校验 query、documents 和 top_n 的边界。
+pydantic>=2.9,<3
