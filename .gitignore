@@ -1,22 +1,30 @@
 # Build outputs
-backend/target/
-frontend/dist/
-rag-service/__pycache__/
+enterprise-agent-server/target/
+enterprise-vue/dist/
+enterprise-rag-python/__pycache__/
 *.pyc
 
 # Dependencies
+enterprise-vue/node_modules/
+microservices-vue/node_modules/
+microservices-vue/dist/
+# 旧前端目录仅保留依赖备份，避免重命名受阻时产生大量未跟踪文件。
 frontend/node_modules/
+frontend-microservices/node_modules/
 .venv/
 venv/
 
 # Runtime data
-backend/data/uploads/
+enterprise-agent-server/data/uploads/
+data/microservices-rag/
+.runtime/
 *.log
 
 # Local environment
 .env
 .env.*
 !.env.example
+!.env.microservices.example
 .DS_Store
 .idea/
 .vscode/

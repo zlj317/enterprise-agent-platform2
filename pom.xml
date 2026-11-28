@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        根工程只负责聚合构建，不作为 enterprise-agent-server 或微服务父 POM 的父级。
+        这样两套系统仍可分别执行 mvn -f enterprise-agent-server/pom.xml 和 mvn -f microservices/pom.xml，
+        同时 IDE 导入根 pom.xml 时能够一次识别全部 Java 模块和跨模块依赖。
+    -->
+    <groupId>com.railway</groupId>
+    <artifactId>enterprise-agent-workspace</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>Enterprise Agent Workspace</name>
+    <description>Aggregate build for the independent monolith and microservices editions</description>
+
+    <!-- 单体版与微服务版保留各自的父 POM、依赖版本和独立构建入口。 -->
+    <modules>
+        <!-- 单体聚合服务；不修改其 Java 业务包和单独部署方式。 -->
+        <module>enterprise-agent-server</module>
+        <!-- 微服务 Reactor；公共契约与业务服务在同一构建上下文中解析。 -->
+        <module>microservices</module>
+    </modules>
+
+    <properties>
+        <!-- 根聚合工程统一源码编码，避免 Windows 下中文注释出现乱码。 -->
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- 子模块继续使用各自 Spring Boot 父 POM 中的 Java 版本配置。 -->
+        <java.version>17</java.version>
+    </properties>
+</project>

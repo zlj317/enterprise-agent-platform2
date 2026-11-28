@@ -1,0 +1,8 @@
+# IAM 服务只覆盖领域身份和端口，数据库、Nacos、Redis 等基础配置来自公共模块。
+spring:
+  config:
+    import: classpath:microservices-default.yml
+  application:
+    name: enterprise-agent-iam
+server:
+  port: ${SERVER_PORT:18101}

@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-labelledby="title desc">
+  <title id="title">Enterprise Agent 功能地图</title>
+  <desc id="desc">从应用设计、知识工程、Prompt、工具、模型、运行、评测到治理的完整功能地图，底部展示租户、权限、审计和可观测横切能力。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#081126"/>
+      <stop offset="0.5" stop-color="#111c38"/>
+      <stop offset="1" stop-color="#0a1226"/>
+    </linearGradient>
+    <linearGradient id="flow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="0.5" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a294a"/>
+      <stop offset="1" stop-color="#111a31"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.3"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#c4b5fd"/>
+    </marker>
+    <style>
+      .title { font: 700 42px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #f8fafc; }
+      .subtitle { font: 400 20px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #94a3b8; }
+      .step { font: 700 18px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #f8fafc; }
+      .cardTitle { font: 700 21px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #f8fafc; }
+      .body { font: 400 16px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #cbd5e1; }
+      .tiny { font: 400 14px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #94a3b8; }
+      .section { font: 700 24px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #f8fafc; }
+      .line { fill: none; stroke: #c4b5fd; stroke-width: 3; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1000" rx="32" fill="url(#bg)"/>
+  <circle cx="1400" cy="100" r="230" fill="#7c3aed" opacity="0.08"/>
+  <circle cx="150" cy="900" r="250" fill="#0d9488" opacity="0.08"/>
+
+  <text x="70" y="78" class="title">Enterprise Agent · 功能地图</text>
+  <text x="72" y="116" class="subtitle">从“设计一个 Agent”到“安全运行并持续改进”的闭环；单体版与微服务版共享同一业务语义。</text>
+
+  <!-- 主流程 -->
+  <g filter="url(#shadow)">
+    <rect x="60" y="160" width="1480" height="84" rx="22" fill="url(#flow)"/>
+  </g>
+  <g class="step" text-anchor="middle">
+    <text x="160" y="210">01 应用设计</text>
+    <text x="360" y="210">02 知识工程</text>
+    <text x="560" y="210">03 Prompt 工程</text>
+    <text x="760" y="210">04 工具与模型</text>
+    <text x="960" y="210">05 Agent 运行</text>
+    <text x="1160" y="210">06 评测改进</text>
+    <text x="1360" y="210">07 治理运营</text>
+  </g>
+
+  <!-- 第一行 -->
+  <g filter="url(#shadow)">
+    <rect x="60" y="286" width="350" height="210" rx="22" fill="url(#card)" stroke="#60a5fa" stroke-opacity="0.45"/>
+    <rect x="60" y="286" width="350" height="8" rx="4" fill="#60a5fa"/>
+  </g>
+  <text x="88" y="332" class="cardTitle">Agent 应用</text>
+  <text x="88" y="368" class="body">• 草稿、发布、版本快照、回滚</text>
+  <text x="88" y="398" class="body">• 会话、消息、反馈、运行轨迹</text>
+  <text x="88" y="428" class="body">• 同步执行与 SSE 阶段事件</text>
+  <text x="88" y="468" class="tiny">owner: enterprise-agent-core</text>
+
+  <g filter="url(#shadow)">
+    <rect x="445" y="286" width="350" height="210" rx="22" fill="url(#card)" stroke="#818cf8" stroke-opacity="0.45"/>
+    <rect x="445" y="286" width="350" height="8" rx="4" fill="#818cf8"/>
+  </g>
+  <text x="473" y="332" class="cardTitle">RAG 知识库</text>
+  <text x="473" y="368" class="body">• PDF / Word / Excel / 文本上传</text>
+  <text x="473" y="398" class="body">• 异步解析、分块、词法检索</text>
+  <text x="473" y="428" class="body">• Python 重排、引用、签名预览</text>
+  <text x="473" y="468" class="tiny">owner: enterprise-agent-rag</text>
+
+  <g filter="url(#shadow)">
+    <rect x="830" y="286" width="350" height="210" rx="22" fill="url(#card)" stroke="#a78bfa" stroke-opacity="0.45"/>
+    <rect x="830" y="286" width="350" height="8" rx="4" fill="#a78bfa"/>
+  </g>
+  <text x="858" y="332" class="cardTitle">Prompt Studio</text>
+  <text x="858" y="368" class="body">• 模板、片段、版本、变量编译</text>
+  <text x="858" y="398" class="body">• 发布、缺失变量校验</text>
+  <text x="858" y="428" class="body">• A/B 实验与优胜版本记录</text>
+  <text x="858" y="468" class="tiny">owner: enterprise-agent-core</text>
+
+  <g filter="url(#shadow)">
+    <rect x="1215" y="286" width="325" height="210" rx="22" fill="url(#card)" stroke="#2dd4bf" stroke-opacity="0.45"/>
+    <rect x="1215" y="286" width="325" height="8" rx="4" fill="#2dd4bf"/>
+  </g>
+  <text x="1243" y="332" class="cardTitle">MCP 工具治理</text>
+  <text x="1243" y="368" class="body">• 服务 / 工具目录、Schema</text>
+  <text x="1243" y="398" class="body">• 授权、审批、限流、幂等</text>
+  <text x="1243" y="428" class="body">• 受控调用与调用日志</text>
+  <text x="1243" y="468" class="tiny">owner: enterprise-agent-mcp</text>
+
+  <!-- 第二行 -->
+  <g filter="url(#shadow)">
+    <rect x="60" y="540" width="350" height="210" rx="22" fill="url(#card)" stroke="#fbbf24" stroke-opacity="0.45"/>
+    <rect x="60" y="540" width="350" height="8" rx="4" fill="#fbbf24"/>
+  </g>
+  <text x="88" y="586" class="cardTitle">模型网关</text>
+  <text x="88" y="622" class="body">• 模型池、路由、主备降级</text>
+  <text x="88" y="652" class="body">• 流式契约、连接测试</text>
+  <text x="88" y="682" class="body">• Token 用量与成本明细</text>
+  <text x="88" y="722" class="tiny">owner: enterprise-agent-llm</text>
+
+  <g filter="url(#shadow)">
+    <rect x="445" y="540" width="350" height="210" rx="22" fill="url(#card)" stroke="#34d399" stroke-opacity="0.45"/>
+    <rect x="445" y="540" width="350" height="8" rx="4" fill="#34d399"/>
+  </g>
+  <text x="473" y="586" class="cardTitle">Agent Runtime</text>
+  <text x="473" y="622" class="body">• 有界工具循环、超时、预算</text>
+  <text x="473" y="652" class="body">• 风控、配额、授权、幂等</text>
+  <text x="473" y="682" class="body">• 轨迹、引用、消息持久化</text>
+  <text x="473" y="722" class="tiny">owner: enterprise-agent-core</text>
+
+  <g filter="url(#shadow)">
+    <rect x="830" y="540" width="350" height="210" rx="22" fill="url(#card)" stroke="#f472b6" stroke-opacity="0.45"/>
+    <rect x="830" y="540" width="350" height="8" rx="4" fill="#f472b6"/>
+  </g>
+  <text x="858" y="586" class="cardTitle">评测与记忆</text>
+  <text x="858" y="622" class="body">• 评测集、异步运行、规则评分</text>
+  <text x="858" y="652" class="body">• 基线对比、人工复核、导出</text>
+  <text x="858" y="682" class="body">• 画像 / 事实 / 偏好 / 摘要记忆</text>
+  <text x="858" y="722" class="tiny">owner: enterprise-agent-core</text>
+
+  <g filter="url(#shadow)">
+    <rect x="1215" y="540" width="325" height="210" rx="22" fill="url(#card)" stroke="#fb7185" stroke-opacity="0.45"/>
+    <rect x="1215" y="540" width="325" height="8" rx="4" fill="#fb7185"/>
+  </g>
+  <text x="1243" y="586" class="cardTitle">治理中心</text>
+  <text x="1243" y="622" class="body">• 配额、账单、审批、审计链</text>
+  <text x="1243" y="652" class="body">• 风控、生命周期、Webhook</text>
+  <text x="1243" y="682" class="body">• 灾备、合规、变更记录</text>
+  <text x="1243" y="722" class="tiny">IAM / Audit / Quota / Scheduler</text>
+
+  <!-- 横切能力 -->
+  <text x="70" y="812" class="section">贯穿所有功能域的横切能力</text>
+  <g filter="url(#shadow)">
+    <rect x="60" y="838" width="1480" height="104" rx="22" fill="#14213d" stroke="#64748b" stroke-opacity="0.55"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="185" y="878" class="cardTitle">多租户隔离</text>
+    <text x="185" y="910" class="body">租户 / 组织 / 数据权限</text>
+    <text x="465" y="878" class="cardTitle">统一 CallContext</text>
+    <text x="465" y="910" class="body">HTTP / 内部调用 / MQ / SSE</text>
+    <text x="745" y="878" class="cardTitle">安全与审计</text>
+    <text x="745" y="910" class="body">BCrypt / 脱敏 / SHA-256 链</text>
+    <text x="1025" y="878" class="cardTitle">幂等与最终一致</text>
+    <text x="1025" y="910" class="body">Outbox / 重试 / 补偿</text>
+    <text x="1305" y="878" class="cardTitle">可观测性</text>
+    <text x="1305" y="910" class="body">traceId / Prometheus / SkyWalking</text>
+  </g>
+</svg>

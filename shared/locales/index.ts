@@ -18,8 +18,14 @@ export function detectLocale(): AppLocale {
   return navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en'
 }
 
+/** 平台文档标题随界面语言切换，两个控制台默认共享同一品牌。 */
+const documentTitles: Record<AppLocale, string> = {
+  'zh-CN': 'Enterprise Agent 平台',
+  en: 'Enterprise Agent Platform'
+}
+
 /** 持久化语言并同步文档语言和标题，供跨页面及两个控制台共同使用。 */
-export function applyLocale(locale: AppLocale, title = 'Railway Agent Platform'): void {
+export function applyLocale(locale: AppLocale, title = documentTitles[locale]): void {
   localStorage.setItem('agent_locale', locale)
   document.documentElement.lang = locale
   document.title = title

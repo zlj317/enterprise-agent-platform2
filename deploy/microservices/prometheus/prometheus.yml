@@ -1,0 +1,41 @@
+# Prometheus 只采集内部服务指标，不对外暴露业务数据库或消息队列端口。
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+scrape_configs:
+  - job_name: enterprise-agent-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['enterprise-agent-gateway:18080']
+  - job_name: enterprise-agent-iam
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['enterprise-agent-iam:18101']
+  - job_name: enterprise-agent-core
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['enterprise-agent-core:18102']
+  - job_name: enterprise-agent-mcp
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['enterprise-agent-mcp:18103']
+  - job_name: enterprise-agent-rag
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['enterprise-agent-rag:18104']
+  - job_name: enterprise-agent-llm
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['enterprise-agent-llm:18105']
+  - job_name: enterprise-agent-audit
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['enterprise-agent-audit:18106']
+  - job_name: enterprise-agent-quota
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['enterprise-agent-quota:18107']
+  - job_name: enterprise-agent-scheduler
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['enterprise-agent-scheduler:18108']

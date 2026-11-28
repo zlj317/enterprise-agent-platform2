@@ -1,0 +1,17 @@
+spring:
+  config:
+    # 导入公共数据源、Nacos、Redis、服务目录和事件配置。
+    import: classpath:microservices-default.yml
+  application:
+    # Nacos 注册名和默认 H2 数据库名均使用该名称。
+    name: enterprise-agent-mcp
+server:
+  # 工具域独立端口，单体后端和网关默认端口均不冲突。
+  port: ${SERVER_PORT:18103}
+app:
+  mcp:
+    # demo 返回确定性轨交工具结果；live 才访问注册端点。
+    mode: ${MCP_MODE:demo}
+    # 真实 MCP 请求的连接和读取超时，单次工具 Schema 仍可进一步缩短读取超时。
+    connect-timeout-ms: ${MCP_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${MCP_READ_TIMEOUT_MS:15000}

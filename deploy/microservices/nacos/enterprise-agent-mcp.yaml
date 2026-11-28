@@ -1,0 +1,4 @@
+# MCP 总线的 Nacos 配置标识；工具端点与治理数据保存在领域数据库。
+spring:
+  application:
+    name: enterprise-agent-mcp

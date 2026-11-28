@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1080" viewBox="0 0 1600 1080" role="img" aria-labelledby="title desc">
+  <title id="title">Enterprise Agent 双系统架构</title>
+  <desc id="desc">左侧为 enterprise-vue 与 enterprise-agent-server 单体版，右侧为 microservices-vue、网关、八个领域服务和 Python RAG 边车；底部为 MySQL、Redis、Nacos、RocketMQ、MinIO 与可观测基础设施。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="0.55" stop-color="#111a35"/>
+      <stop offset="1" stop-color="#0a1328"/>
+    </linearGradient>
+    <linearGradient id="mono" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d4ed8"/>
+      <stop offset="1" stop-color="#4338ca"/>
+    </linearGradient>
+    <linearGradient id="micro" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#0e7490"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#182443"/>
+      <stop offset="1" stop-color="#111a31"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#93c5fd"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#5eead4"/>
+    </marker>
+    <style>
+      .title { font: 700 42px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #f8fafc; }
+      .subtitle { font: 400 20px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #94a3b8; }
+      .section { font: 700 25px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #f8fafc; }
+      .label { font: 700 19px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #f8fafc; }
+      .small { font: 400 16px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #cbd5e1; }
+      .tiny { font: 400 14px 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #94a3b8; }
+      .monoText { font: 400 15px Consolas, 'Cascadia Code', monospace; fill: #bfdbfe; }
+      .microText { font: 400 15px Consolas, 'Cascadia Code', monospace; fill: #99f6e4; }
+      .line { fill: none; stroke: #93c5fd; stroke-width: 3; marker-end: url(#arrow); }
+      .lineTeal { fill: none; stroke: #5eead4; stroke-width: 3; marker-end: url(#arrowTeal); }
+      .dash { fill: none; stroke: #64748b; stroke-width: 2; stroke-dasharray: 8 8; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1080" rx="32" fill="url(#bg)"/>
+  <circle cx="1450" cy="90" r="240" fill="#1d4ed8" opacity="0.08"/>
+  <circle cx="120" cy="1010" r="260" fill="#0f766e" opacity="0.08"/>
+
+  <text x="70" y="78" class="title">Enterprise Agent · 双系统交付架构</text>
+  <text x="72" y="116" class="subtitle">一套业务能力，两种独立交付形态；共享命名契约，不共享运行时进程、数据库或容器项目。</text>
+
+  <!-- 单体版 -->
+  <g filter="url(#shadow)">
+    <rect x="60" y="160" width="650" height="700" rx="28" fill="#0f1a36" stroke="#3b82f6" stroke-opacity="0.55" stroke-width="2"/>
+  </g>
+  <rect x="60" y="160" width="650" height="72" rx="28" fill="url(#mono)"/>
+  <rect x="60" y="204" width="650" height="28" fill="url(#mono)"/>
+  <text x="92" y="205" class="section">单体版 · Monolith</text>
+  <text x="620" y="204" class="small">独立构建 / 独立部署</text>
+
+  <g filter="url(#shadow)">
+    <rect x="100" y="270" width="570" height="92" rx="18" fill="url(#card)" stroke="#60a5fa" stroke-opacity="0.55"/>
+    <rect x="100" y="270" width="12" height="92" rx="6" fill="#60a5fa"/>
+  </g>
+  <text x="132" y="309" class="label">enterprise-vue</text>
+  <text x="132" y="338" class="small">Vue 3 · Vite · TypeScript · Element Plus</text>
+  <text x="602" y="309" class="monoText">:5173</text>
+
+  <path d="M385 362 L385 398" class="line"/>
+  <text x="405" y="386" class="tiny">HTTP / fetch SSE</text>
+
+  <g filter="url(#shadow)">
+    <rect x="100" y="400" width="570" height="150" rx="18" fill="url(#card)" stroke="#818cf8" stroke-opacity="0.6"/>
+    <rect x="100" y="400" width="12" height="150" rx="6" fill="#818cf8"/>
+  </g>
+  <text x="132" y="440" class="label">enterprise-agent-server</text>
+  <text x="132" y="470" class="small">Spring Boot 4.2 · JDK 17 · 模块化单体</text>
+  <text x="132" y="500" class="tiny">认证 / Agent 编排 / Prompt / MCP / RAG / 模型 / 记忆</text>
+  <text x="132" y="526" class="tiny">评测 / 工作流 / 配额 / 审批 / 审计 / 风控</text>
+  <text x="602" y="440" class="monoText">:8080</text>
+
+  <path d="M385 550 L385 590" class="line"/>
+  <g filter="url(#shadow)">
+    <rect x="100" y="592" width="270" height="104" rx="18" fill="url(#card)" stroke="#60a5fa" stroke-opacity="0.45"/>
+    <text x="126" y="630" class="label">数据访问</text>
+    <text x="126" y="660" class="small">H2 demo / MySQL 8.4 / DM8</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="400" y="592" width="270" height="104" rx="18" fill="url(#card)" stroke="#60a5fa" stroke-opacity="0.45"/>
+    <text x="426" y="630" class="label">enterprise-rag-python</text>
+    <text x="426" y="660" class="small">FastAPI · 无状态重排序</text>
+  </g>
+  <path d="M235 550 L235 592" class="line"/>
+  <path d="M535 550 L535 592" class="line"/>
+
+  <rect x="100" y="732" width="570" height="82" rx="16" fill="#172554" stroke="#3b82f6" stroke-opacity="0.35"/>
+  <text x="126" y="765" class="label">独立 Compose 项目</text>
+  <text x="126" y="794" class="monoText">enterprise-agent-monolith</text>
+  <text x="610" y="780" class="small">8080 / 5173</text>
+
+  <!-- 微服务版 -->
+  <g filter="url(#shadow)">
+    <rect x="730" y="160" width="810" height="700" rx="28" fill="#0c1d2d" stroke="#14b8a6" stroke-opacity="0.55" stroke-width="2"/>
+  </g>
+  <rect x="730" y="160" width="810" height="72" rx="28" fill="url(#micro)"/>
+  <rect x="730" y="204" width="810" height="28" fill="url(#micro)"/>
+  <text x="762" y="205" class="section">微服务版 · Microservices</text>
+  <text x="1340" y="204" class="small">10 个运行单元</text>
+
+  <g filter="url(#shadow)">
+    <rect x="770" y="270" width="730" height="82" rx="18" fill="url(#card)" stroke="#2dd4bf" stroke-opacity="0.55"/>
+    <rect x="770" y="270" width="12" height="82" rx="6" fill="#2dd4bf"/>
+  </g>
+  <text x="802" y="306" class="label">microservices-vue</text>
+  <text x="802" y="334" class="small">复用共享页面 · 独立外壳 / 路由 / 代理</text>
+  <text x="1432" y="306" class="microText">:5174</text>
+
+  <path d="M1135 352 L1135 386" class="lineTeal"/>
+  <text x="1155" y="374" class="tiny">HTTPS / SSE</text>
+
+  <g filter="url(#shadow)">
+    <rect x="770" y="388" width="730" height="76" rx="18" fill="url(#card)" stroke="#5eead4" stroke-opacity="0.55"/>
+    <rect x="770" y="388" width="12" height="76" rx="6" fill="#5eead4"/>
+  </g>
+  <text x="802" y="421" class="label">enterprise-agent-gateway</text>
+  <text x="802" y="447" class="small">Spring Cloud Gateway · 认证 / 路由 / 限流 / 服务身份</text>
+  <text x="1432" y="421" class="microText">:18080</text>
+
+  <path d="M1135 464 L1135 492" class="lineTeal"/>
+  <path d="M860 492 L1410 492" class="lineTeal"/>
+
+  <g font-size="15">
+    <g filter="url(#shadow)">
+      <rect x="770" y="512" width="170" height="84" rx="14" fill="url(#card)" stroke="#2dd4bf" stroke-opacity="0.35"/>
+      <text x="790" y="546" class="label">IAM</text>
+      <text x="790" y="574" class="tiny">认证 / 权限 / 审批</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="960" y="512" width="170" height="84" rx="14" fill="url(#card)" stroke="#2dd4bf" stroke-opacity="0.35"/>
+      <text x="980" y="546" class="label">Agent Core</text>
+      <text x="980" y="574" class="tiny">唯一编排主控</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="1150" y="512" width="170" height="84" rx="14" fill="url(#card)" stroke="#2dd4bf" stroke-opacity="0.35"/>
+      <text x="1170" y="546" class="label">MCP</text>
+      <text x="1170" y="574" class="tiny">工具 / 授权 / 调用</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="1340" y="512" width="160" height="84" rx="14" fill="url(#card)" stroke="#2dd4bf" stroke-opacity="0.35"/>
+      <text x="1360" y="546" class="label">RAG</text>
+      <text x="1360" y="574" class="tiny">文档 / 检索 / 预览</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="770" y="616" width="170" height="84" rx="14" fill="url(#card)" stroke="#2dd4bf" stroke-opacity="0.35"/>
+      <text x="790" y="650" class="label">LLM</text>
+      <text x="790" y="678" class="tiny">模型池 / 路由 / 用量</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="960" y="616" width="170" height="84" rx="14" fill="url(#card)" stroke="#2dd4bf" stroke-opacity="0.35"/>
+      <text x="980" y="650" class="label">Audit</text>
+      <text x="980" y="678" class="tiny">审计 / 风控 / 合规</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="1150" y="616" width="170" height="84" rx="14" fill="url(#card)" stroke="#2dd4bf" stroke-opacity="0.35"/>
+      <text x="1170" y="650" class="label">Quota</text>
+      <text x="1170" y="678" class="tiny">配额 / 预占 / 账单</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="1340" y="616" width="160" height="84" rx="14" fill="url(#card)" stroke="#2dd4bf" stroke-opacity="0.35"/>
+      <text x="1360" y="650" class="label">Scheduler</text>
+      <text x="1360" y="678" class="tiny">任务 / 看板 / 补偿</text>
+    </g>
+  </g>
+
+  <path d="M1135 700 L1135 728" class="lineTeal"/>
+  <g filter="url(#shadow)">
+    <rect x="850" y="730" width="570" height="58" rx="16" fill="#134e4a" stroke="#2dd4bf" stroke-opacity="0.4"/>
+    <text x="878" y="766" class="label">enterprise-rag-python</text>
+    <text x="1230" y="766" class="small">FastAPI · Python 旁路</text>
+  </g>
+  <path d="M1420 554 L1452 554 L1452 759 L1420 759" class="lineTeal"/>
+
+  <!-- 共享契约 -->
+  <rect x="680" y="300" width="100" height="210" rx="16" fill="#1e293b" stroke="#64748b" stroke-dasharray="6 6"/>
+  <text x="730" y="340" text-anchor="middle" class="tiny" transform="rotate(90 730 340)">contract</text>
+  <text x="730" y="470" text-anchor="middle" class="tiny" transform="rotate(90 730 470)">framework</text>
+
+  <!-- 基础设施 -->
+  <text x="70" y="914" class="section">微服务生产基础设施 · Compose 已配置，本地 demo 不启动</text>
+  <g filter="url(#shadow)">
+    <rect x="60" y="942" width="1480" height="98" rx="22" fill="#111c33" stroke="#475569" stroke-opacity="0.65"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="165" y="982" class="label">MySQL 8.4</text>
+    <text x="165" y="1012" class="tiny">共享库 · 单表单写域</text>
+    <text x="350" y="982" class="label">Redis 8</text>
+    <text x="350" y="1012" class="tiny">限流 / 幂等 / 计数</text>
+    <text x="535" y="982" class="label">Nacos 3.3</text>
+    <text x="535" y="1012" class="tiny">注册 / 配置中心</text>
+    <text x="720" y="982" class="label">RocketMQ 5.5</text>
+    <text x="720" y="1012" class="tiny">Outbox / 领域事件</text>
+    <text x="905" y="982" class="label">MinIO</text>
+    <text x="905" y="1012" class="tiny">S3 文档对象存储</text>
+    <text x="1090" y="982" class="label">SkyWalking 11.1</text>
+    <text x="1090" y="1012" class="tiny">BanyanDB · 链路追踪</text>
+    <text x="1275" y="982" class="label">Prometheus 3.5</text>
+    <text x="1275" y="1012" class="tiny">指标采集</text>
+    <text x="1450" y="982" class="label">Grafana 12.0</text>
+    <text x="1450" y="1012" class="tiny">仪表盘 / 告警视图</text>
+  </g>
+</svg>

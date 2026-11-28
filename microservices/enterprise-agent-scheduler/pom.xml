@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.railway</groupId>
+        <artifactId>enterprise-agent-dependencies</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+    <artifactId>enterprise-agent-scheduler</artifactId>
+    <!-- 调度域：长任务、生命周期、审批超时、报表聚合、Webhook 和补偿。 -->
+    <dependencies>
+        <dependency>
+            <groupId>com.railway</groupId>
+            <artifactId>enterprise-agent-framework</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+        <!-- 调度器使用独立 H2 验证任务重试、事件聚合和 Webhook 签名投递。 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

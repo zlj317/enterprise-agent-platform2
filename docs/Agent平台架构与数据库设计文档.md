@@ -626,38 +626,21 @@
 
 > 方案 B 的落地形态是**领域驱动的适度微服务**：按"安全域 + 变更频率 + 伸缩需求"拆成 10 个服务，不是无脑切碎，详见 4.6。
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│ 前端  frontend（Vue3 + Vite + FlyfishFileViewer）· 桌面端 · 设备端    │
-└──────────────────────────────────────────────────────────────────────┘
-                                 ↓ HTTPS / SSE
-┌──────────────────────────────────────────────────────────────────────┐
-│ openapi-gateway（Spring Cloud Gateway：鉴权·限流·租户注入·SSE 透传）  │
-└──────────────────────────────────────────────────────────────────────┘
-        ↓                    ↓                    ↓
-┌───────────────┐  ┌──────────────────┐  ┌────────────────────┐
-│ iam-service   │  │ agent-core       │  │ audit-security     │
-│ 组织·租户     │  │ 编排内核（主控）  │  │ 审计·风控·脱敏     │
-│ 四维权限·审批 │  │ 会话·记忆·Prompt │  │ 哈希链·水印        │
-└───────────────┘  └──────────────────┘  └────────────────────┘
-                          ↓ 同步调用 / 异步事件
-     ┌────────────┬──────────────┬──────────────┬──────────────┐
-┌──────────┐ ┌──────────┐ ┌────────────┐ ┌────────────────┐
-│ mcp-bus  │ │rag-service│ │model-gateway│ │ resource-quota │
-│ 工具总线  │ │ 解析·检索 │ │ 路由·降级   │ │ 配额·账单      │
-│ 熔断·代理 │ │ 重排·向量 │ │ 计量·灰度   │ │ 预警·成本归因   │
-└──────────┘ └──────────┘ └────────────┘ └────────────────┘
-                                                     ↑
-                          ┌──────────────────────────┘
-                ┌──────────────────┐
-                │ job-scheduler    │  归档·清理·配额重置·报表聚合
-                └──────────────────┘
-        ↓                                    ↓
-┌──────────────────────────────┐   ┌──────────────────────────────┐
-│ 工具提供方（MCP Server）      │   │ 模型侧                        │
-│ 仿真台架/教务/工单/搜索       │   │ KServe 私有推理 / 外部 API    │
-│ Python 旁路（解析·OCR·向量）  │   │ LoRA 微调模型                 │
-└──────────────────────────────┘   └──────────────────────────────┘
+```text
+浏览器
+  └─ microservices-vue（Vue3 + Vite）
+       │ HTTPS / SSE
+       ▼
+enterprise-agent-gateway（Spring Cloud Gateway：鉴权·限流·租户注入·SSE 透传）
+       ├─ enterprise-agent-iam（组织·租户·四维权限·审批）
+       ├─ enterprise-agent-core（编排主控·会话·记忆·Prompt·评测）
+       │    ├─ enterprise-agent-mcp（工具注册·授权·校验·代理）
+       │    ├─ enterprise-agent-rag（文档·检索·引用·MinIO）
+       │    │    └─ enterprise-rag-python（Python 无状态重排旁路）
+       │    ├─ enterprise-agent-llm（模型路由·降级·Token 计量）
+       │    └─ enterprise-agent-quota（配额预占·结算·账单）
+       ├─ enterprise-agent-audit（审计·风控·脱敏·水印）
+       └─ enterprise-agent-scheduler（生命周期·文档任务·看板·Webhook·补偿）
 
 公共支撑：MySQL 8.4 / 达梦 DM8 · Redis 8.x · MinIO · RocketMQ 5.5.1
          · Nacos 3.3.0（注册配置 + MCP Registry）· SkyWalking 11.1.0 · Prometheus
@@ -710,15 +693,17 @@
 
 ### 4.6 微服务拆分设计（方案 B 的落地形态）
 
+**命名与交付边界**：本项目统一使用 `enterprise-agent-` 产品前缀。`enterprise-agent-dependencies` 管理微服务版本，`enterprise-agent-contract` 与 `enterprise-agent-framework` 提供公共契约和自研框架，`enterprise-agent-gateway` 是独立入口，八个 `enterprise-agent-*` 是可独立打包、部署和注册 Nacos 的业务域。`enterprise-agent-server` 是保留原有业务语义的单体交付入口，与微服务版分别构建、分别运行；两套实现共享产品前缀和对外接口契约，但不互相依赖 Java 业务包。
+
 #### 4.6.1 拆分原则
 
 不是"一个能力一个服务"，而是按三条线切：
 
 | 原则 | 含义 | 体现 |
 |---|---|---|
-| 按安全域拆 | 安全相关能力独立成服务，便于独立加固与审计 | iam-service、audit-security 独立 |
-| 按变更频率拆 | 高频迭代的与低频稳定的隔离，各自灰度 | agent-core 高频；iam 低频 |
-| 按伸缩需求拆 | 资源消耗特征不同，需要独立扩容 | model-gateway、rag-service 可独立扩 |
+| 按安全域拆 | 安全相关能力独立成服务，便于独立加固与审计 | enterprise-agent-iam、enterprise-agent-audit 独立 |
+| 按变更频率拆 | 高频迭代的与低频稳定的隔离，各自灰度 | enterprise-agent-core 高频；iam 低频 |
+| 按伸缩需求拆 | 资源消耗特征不同，需要独立扩容 | enterprise-agent-llm、enterprise-agent-rag 可独立扩 |
 
 同安全域、同变更节奏的放一个服务内，绝不为"看起来微服务"而拆。
 
@@ -726,39 +711,39 @@
 
 | # | 服务 | 职责 | 技术栈 | 数据归属（主表） | 独立扩容 |
 |---|---|---|---|---|---|
-| 1 | `openapi-gateway` | 统一入口、鉴权、限流、租户注入、SSE 透传、Webhook 投递 | Spring Cloud Gateway 2026.0.0 | 无状态 | 是（按 QPS） |
-| 2 | `agent-core` | 执行循环、上下文工程、会话、记忆、Prompt 渲染、多 Agent 调度、续跑 | Spring Boot 4.2.0 + Spring AI 2.1.0 | agt_app / agt_run / agt_step / agt_message / agt_session / agt_memory / agt_prompt_* | 是（按并发） |
-| 3 | `mcp-bus` | MCP 服务注册与发现、工具鉴权、参数校验、限流、幂等、熔断、调用代理 | Spring Boot 4.2.0 | agt_mcp_server / agt_tool / agt_app_tool / agt_tool_invoke_log / sys_tool_grant | 是（按工具调用量） |
-| 4 | `rag-service` | 文档解析、切分、向量化、混合检索、重排、引用溯源（Python 旁路统一由此代理） | Spring Boot + Python 3.11（MCP 侧） | kb_dataset / kb_document / kb_chunk / kb_archive_log | 是（解析任务独立扩容） |
-| 5 | `model-gateway` | 模型池、路由、降级链、流式转发、Token 计量、A/B 实验 | Spring Boot 4.2.0 | agt_model_config / agt_model_route / agt_token_usage / agt_prompt_abtest | 是（按推理 QPS） |
-| 6 | `iam-service` | 租户、组织、部门、用户组、四维权限、数据范围、OIDC 单点、审批流 | Spring Boot 4.2.0 | sys_tenant / sys_org / sys_dept / sys_user / sys_user_group / sys_role / sys_perm / sys_data_scope / sys_approval | 是（按登录峰值） |
-| 7 | `audit-security` | 哈希链审计、三段风控、脱敏、水印、等保自查 | Spring Boot 4.2.0 | agt_audit_log / agt_risk_rule / agt_risk_hit / sys_export_log | 是（按日志量） |
-| 8 | `resource-quota` | 三级配额、实时计数、预警、账单、成本归因、预算 | Spring Boot 4.2.0 | sys_tenant_quota / sys_bill / agt_token_usage（聚合） | 是（按结算周期） |
-| 9 | `job-scheduler` | 归档、冷热分层、过期清理、配额重置、报表聚合、审批超时提醒 | Spring Boot + XXL-Job/RocketMQ 定时消息 | 各表归档与聚合 | 是（可多分片） |
-| 10 | `frontend` | 控制台、审批中心、风控台、看板、文件预览 | Vue3 + Vite + TS + FlyfishFileViewer | 无 | 是（CDN/静态） |
+| 1 | `enterprise-agent-gateway` | 统一入口、鉴权、限流、租户注入、SSE 透传 | Spring Cloud Gateway 2026.0.0 | 无状态 | 是（按 QPS） |
+| 2 | `enterprise-agent-core` | 执行循环、上下文工程、会话、记忆、Prompt 渲染、多 Agent 调度、续跑 | Spring Boot 4.2.0 + Spring AI 2.1.0 | agt_app / agt_run / agt_step / agt_message / agt_session / agt_memory / agt_prompt_* | 是（按并发） |
+| 3 | `enterprise-agent-mcp` | MCP 服务注册与发现、工具鉴权、参数校验、限流、幂等、熔断、调用代理 | Spring Boot 4.2.0 | agt_mcp_server / agt_tool / agt_app_tool / agt_tool_invoke_log / sys_tool_grant | 是（按工具调用量） |
+| 4 | `enterprise-agent-rag` | 文档解析、切分、向量化、混合检索、重排、引用溯源（Python 旁路统一由此代理） | Spring Boot + Python 3.11（MCP 侧） | kb_dataset / kb_document / kb_chunk / kb_archive_log | 是（解析任务独立扩容） |
+| 5 | `enterprise-agent-llm` | 模型池、路由、降级链、流式转发、Token 计量、A/B 实验 | Spring Boot 4.2.0 | agt_model_config / agt_model_route / agt_token_usage / agt_prompt_abtest | 是（按推理 QPS） |
+| 6 | `enterprise-agent-iam` | 租户、组织、部门、用户组、四维权限、数据范围、OIDC 单点、审批流 | Spring Boot 4.2.0 | sys_tenant / sys_org / sys_dept / sys_user / sys_user_group / sys_role / sys_perm / sys_data_scope / sys_approval | 是（按登录峰值） |
+| 7 | `enterprise-agent-audit` | 哈希链审计、三段风控、脱敏、水印、等保自查 | Spring Boot 4.2.0 | agt_audit_log / agt_risk_rule / agt_risk_hit / sys_export_log | 是（按日志量） |
+| 8 | `enterprise-agent-quota` | 三级配额、实时计数、预警、账单、成本归因、预算 | Spring Boot 4.2.0 | sys_tenant_quota / sys_bill / agt_token_usage（聚合） | 是（按结算周期） |
+| 9 | `enterprise-agent-scheduler` | 归档、冷热分层、过期清理、配额重置、报表聚合、审批超时提醒 | Spring Boot + XXL-Job/RocketMQ 定时消息 | 各表归档与聚合 | 是（可多分片） |
+| 10 | `microservices-vue` | 控制台、审批中心、风控台、看板、文件预览 | Vue3 + Vite + TS | 无 | 是（CDN/静态） |
 
 #### 4.6.3 服务依赖关系（谁调谁）
 
 ```
-frontend → openapi-gateway
-                ├→ iam-service        （每次请求校验权限，结果缓存）
-                ├→ agent-core         （会话主链路）
-                │    ├→ mcp-bus       （工具调用）
-                │    ├→ rag-service   （检索）
-                │    ├→ model-gateway （推理）
-                │    └→ resource-quota（配额预扣 + 记账）
-                ├→ audit-security     （异步审计、同步风控）
-                └→ resource-quota     （账单查询）
-job-scheduler → 各服务（归档、清理、聚合、提醒）
+microservices-vue → enterprise-agent-gateway
+                ├→ enterprise-agent-iam        （每次请求校验权限，结果缓存）
+                ├→ enterprise-agent-core         （会话主链路）
+                │    ├→ enterprise-agent-mcp       （工具调用）
+                │    ├→ enterprise-agent-rag   （检索）
+                │    ├→ enterprise-agent-llm （推理）
+                │    └→ enterprise-agent-quota（配额预扣 + 记账）
+                ├→ enterprise-agent-audit     （异步审计、同步风控）
+                └→ enterprise-agent-quota     （账单查询）
+enterprise-agent-scheduler → 各服务（归档、清理、聚合、提醒）
 ```
 
-关键点：**agent-core 是唯一的主控编排者**，其余服务都是"被编排"能力提供方，避免服务间形成网状调用。网关只做统一入口，不做业务编排。
+关键点：**enterprise-agent-core 是唯一的主控编排者**，其余服务都是"被编排"能力提供方，避免服务间形成网状调用。网关只做统一入口，不做业务编排。
 
 #### 4.6.4 三条关键边界（面试常问，必须说清）
 
 **① Python 不是独立微服务，是 MCP 工具旁路能力包**
 
-Python 侧不注册 Nacos、不单独暴露业务接口，只作为 `mcp-bus` 背后的 MCP Server 提供"解析 / OCR / 向量化 / 重排"等 AI 原生能力，由 `rag-service` / `mcp-bus` 作为代理调用。
+Python 侧不注册 Nacos、不单独暴露业务接口，只作为 `enterprise-agent-mcp` 背后的 MCP Server 提供"解析 / OCR / 向量化 / 重排"等 AI 原生能力，由 `enterprise-agent-rag` / `enterprise-agent-mcp` 作为代理调用。
 
 理由：多语言服务治理成本极高（注册、配置、链路、告警、发布全要双份），而 Python 只承担无状态计算，没必要独立成域。
 
@@ -787,7 +772,7 @@ Python 侧不注册 Nacos、不单独暴露业务接口，只作为 `mcp-bus` �
 | 配额扣减、审批流转、权限变更 | **本地事务** | 单域内，ACID 保证 |
 | 会话完成 → 记账 → 审计 → 记忆抽取 | **RocketMQ 事务消息 + 本地消息表** | 生产者先落库再发消息，消费幂等（`runId + 事件类型` 去重） |
 | 工具调用 → 写调用日志 | 异步事件 | 日志可丢不重（丢了补扫，不阻塞主链路） |
-| 文档删除 → 清向量 → 清缓存 | **事件 + 补偿任务** | 删除先落状态，再由 job-scheduler 补偿，保证最终一致 |
+| 文档删除 → 清向量 → 清缓存 | **事件 + 补偿任务** | 删除先落状态，再由 enterprise-agent-scheduler 补偿，保证最终一致 |
 | 缓存与库 | Cache Aside + 延迟双删 | 不做"更新缓存" |
 
 原则：**强一致留在单服务内，跨服务只做最终一致 + 幂等 + 补偿。**
@@ -809,7 +794,7 @@ Python 侧不注册 Nacos、不单独暴露业务接口，只作为 `mcp-bus` �
 
 #### 4.6.7 Python 旁路能力实现方案
 
-**定位**：Python 侧不是独立微服务，而是挂在 `mcp-bus` 背后的 **MCP Server 能力包**——负责"算"，不负责"管"。
+**定位**：Python 侧不是独立微服务，而是挂在 `enterprise-agent-mcp` 背后的 **MCP Server 能力包**——负责"算"，不负责"管"。
 
 **框架选型**
 
@@ -827,7 +812,7 @@ Python 侧不注册 Nacos、不单独暴露业务接口，只作为 `mcp-bus` �
 
 ```
 ┌──────────────────────────────────────────────────┐
-│ Java 侧：mcp-bus（MCP Client + 治理层）            │
+│ Java 侧：enterprise-agent-mcp（MCP Client + 治理层）            │
 │ 租户鉴权 · 权限校验 · 配额预扣 · 审计 · 限流 · 熔断 │
 └──────────────────────────────────────────────────┘
                     ↓ HTTP + SSE（MCP 协议）
@@ -843,7 +828,7 @@ Python 侧不注册 Nacos、不单独暴露业务接口，只作为 `mcp-bus` �
 
 **职责边界（关键设计）**
 
-| 能力 | Java（mcp-bus / rag-service） | Python（MCP Server） |
+| 能力 | Java（enterprise-agent-mcp / enterprise-agent-rag） | Python（MCP Server） |
 |---|---|---|
 | 租户与权限 | ✅ 全部 | ❌ 不感知 |
 | 配额与计费 | ✅ 预扣 + 记账 | ❌ 只上报耗时与 token 数 |
@@ -878,7 +863,7 @@ Python 侧不注册 Nacos、不单独暴露业务接口，只作为 `mcp-bus` �
 |---|---|
 | 纯 Flask | 异步与流式支持弱，中间件生态单薄，生产环境不友好 |
 | LlamaIndex 作为主 RAG 框架 | 更偏独立 Agent 应用形态，组件可插拔性不如 LangChain，嵌入平台旁路时改造成本高 |
-| Python 注册进 Nacos 成为独立微服务 | 多语言服务治理（注册、配置、链路、告警、发布）要维护两套，收益不抵成本；由 mcp-bus 统一代理更简洁 |
+| Python 注册进 Nacos 成为独立微服务 | 多语言服务治理（注册、配置、链路、告警、发布）要维护两套，收益不抵成本；由 enterprise-agent-mcp 统一代理更简洁 |
 | 在 Python 侧做鉴权与计费 | 治理逻辑分散到多语言，审计与配额口径容易不一致，是合规硬伤 |
 
 ### 4.7 架构标准化描述（可直接引用到方案/PPT/简历）
@@ -893,20 +878,20 @@ Python 侧不注册 Nacos、不单独暴露业务接口，只作为 `mcp-bus` �
 
 | 层 | 模块（逻辑） | 对应服务（物理） | 职责 | 关键设计 |
 |---|---|---|---|---|
-| 接入 | 控制台 / 桌面端 / 设备端 | `frontend` | 交互、SSE 接收、文件预览 | FlyfishFileViewer 前端渲染，后端零转码 |
-| 网关 | 统一入口 | `openapi-gateway` | 鉴权、租户注入、限流、SSE 转发、Webhook | 租户 ID 写 Header，下游统一读取 |
-| 治理 | 身份与权限 | `iam-service` | 组织、四维权限、审批流、OIDC | 权限判定 P99 ≤10ms，缓存 + 广播失效 |
-| 治理 | 审计与风控 | `audit-security` | 哈希链审计、三段风控、脱敏、水印 | 审计异步落库，不阻塞主链路 |
-| 治理 | 配额与账单 | `resource-quota` | 三级配额、实时计数、账单、成本归因 | Redis 原子计数 + 定时落库 |
-| 编排 | Agent Runtime / Orchestrator | `agent-core` | 执行循环、上下文组装、Prompt、续跑、多 Agent 派发 | 状态机 + 检查点落库；Supervisor 深度 ≤3 |
-| 能力 | MCP Hub | `mcp-bus` | 工具注册/发现/鉴权/限流/幂等/熔断/代理 | 统一 JSON-RPC 契约 |
-| 能力 | Memory | `agent-core`（内聚模块） | 短期窗口、摘要、长期事实 | Redis 热 + 库冷 + 向量召回 |
-| 能力 | RAG | `rag-service` | 解析、切分、嵌入、混合检索、重排 | 父子块 + 双路召回 + 重排；Python 旁路由本服务代理 |
-| 能力 | Model Gateway | `model-gateway` | 路由、降级、流式、计量、灰度 | 首包超时 8s，链式降级 |
-| 支撑 | 定时与批量 | `job-scheduler` | 归档、清理、配额重置、报表聚合、审批提醒 | 多分片，可暂停可重跑 |
+| 接入 | 控制台 / 桌面端 / 设备端 | `microservices-vue` | 交互、SSE 接收、文件预览 | 前端渲染，后端只签发预览地址 |
+| 网关 | 统一入口 | `enterprise-agent-gateway` | 鉴权、租户注入、限流、SSE 转发 | 租户 ID 写 Header，下游统一读取 |
+| 治理 | 身份与权限 | `enterprise-agent-iam` | 组织、四维权限、审批流、OIDC | 权限判定 P99 ≤10ms，缓存 + 广播失效 |
+| 治理 | 审计与风控 | `enterprise-agent-audit` | 哈希链审计、三段风控、脱敏、水印 | 审计异步落库，不阻塞主链路 |
+| 治理 | 配额与账单 | `enterprise-agent-quota` | 三级配额、实时计数、账单、成本归因 | Redis 原子计数 + 定时落库 |
+| 编排 | Agent Runtime / Orchestrator | `enterprise-agent-core` | 执行循环、上下文组装、Prompt、续跑、多 Agent 派发 | 状态机 + 检查点落库；Supervisor 深度 ≤3 |
+| 能力 | MCP Hub | `enterprise-agent-mcp` | 工具注册/发现/鉴权/限流/幂等/熔断/代理 | 统一 JSON-RPC 契约 |
+| 能力 | Memory | `enterprise-agent-core`（内聚模块） | 短期窗口、摘要、长期事实 | Redis 热 + 库冷 + 向量召回 |
+| 能力 | RAG | `enterprise-agent-rag` | 解析、切分、嵌入、混合检索、重排 | 父子块 + 双路召回 + 重排；Python 旁路由本服务代理 |
+| 能力 | Model Gateway | `enterprise-agent-llm` | 路由、降级、流式、计量、灰度 | 首包超时 8s，链式降级 |
+| 支撑 | 定时与批量 | `enterprise-agent-scheduler` | 归档、清理、配额重置、报表聚合、审批提醒 | 多分片，可暂停可重跑 |
 | 支撑 | 存储与观测 | — | MySQL/DM、Redis、MinIO、RocketMQ、Nacos、SkyWalking | 双库兼容、缓存分层 |
 
-> 说明：记忆（Memory）属于会话上下文的一部分，与编排强耦合、共享同一批表和同一事务边界，因此内聚在 `agent-core` 内，不单独拆服务——这是"按事务边界拆"而非"按名词拆"的具体体现。
+> 说明：记忆（Memory）属于会话上下文的一部分，与编排强耦合、共享同一批表和同一事务边界，因此内聚在 `enterprise-agent-core` 内，不单独拆服务——这是"按事务边界拆"而非"按名词拆"的具体体现。
 
 ### 5.2 执行循环状态机
 
@@ -1661,16 +1646,16 @@ event: done       data: {"runId":"...","tokens":1234,"costMs":8600}
 ```
 飞腾 S5000C / 银河麒麟 ARM
 ├─ K8s（Volcano 批调度：离线评测、批量解析）
-│   ├─ frontend（静态托管 / CDN）
-│   ├─ openapi-gateway ×2            （按 QPS 扩）
-│   ├─ iam-service ×2                （按登录峰值扩）
-│   ├─ agent-core ×3                 （按并发扩）
-│   ├─ mcp-bus ×2                    （按工具调用量扩）
-│   ├─ rag-service ×2 + Python 旁路 ×2（解析任务独立扩容）
-│   ├─ model-gateway ×2              （按推理 QPS 扩）
-│   ├─ audit-security ×2             （按日志量扩）
-│   ├─ resource-quota ×1~2           （按结算周期扩）
-│   └─ job-scheduler ×1（多分片）
+│   ├─ microservices-vue（静态托管 / CDN）
+│   ├─ enterprise-agent-gateway ×2（按 QPS 扩）
+│   ├─ enterprise-agent-iam ×2（按登录峰值扩）
+│   ├─ enterprise-agent-core ×3（按并发扩）
+│   ├─ enterprise-agent-mcp ×2（按工具调用量扩）
+│   ├─ enterprise-agent-rag ×2 + enterprise-rag-python ×2（解析任务独立扩容）
+│   ├─ enterprise-agent-llm ×2（按推理 QPS 扩）
+│   ├─ enterprise-agent-audit ×2（按日志量扩）
+│   ├─ enterprise-agent-quota ×1~2（按结算周期扩）
+│   └─ enterprise-agent-scheduler ×1（多分片）
 ├─ KServe（私有化推理，GPU/NPU 弹性）
 ├─ Nacos 3.3.0 三节点（注册 + 配置 + MCP Registry）
 ├─ MySQL 8.4 主从 / 达梦 DM8 主备（按交付形态二选一）
@@ -1682,7 +1667,7 @@ event: done       data: {"runId":"...","tokens":1234,"costMs":8600}
 
 高可用要点：
 
-- 10 个服务中除 `job-scheduler` 外全部无状态，可水平扩；`agent-core` 无状态 + 检查点落库，实例挂掉后另一个实例可续跑；
+- 10 个服务中除 `enterprise-agent-scheduler` 外全部无状态，可水平扩；`enterprise-agent-core` 无状态 + 检查点落库，实例挂掉后另一个实例可续跑；
 - 网关层做统一限流与熔断，避免故障向下游扩散；
 - 达梦主备自动切换、MySQL 主从 + MHA/Orchestrator；
 - 分级 SLA：核心租户 99.95%、普通 99.9%，RTO ≤15min、RPO ≤1min；
@@ -1696,7 +1681,7 @@ event: done       data: {"runId":"...","tokens":1234,"costMs":8600}
 
 | 阶段 | 周期 | 交付 | 验收 |
 |---|---|---|---|
-| M1 骨架 | 1-2 周 | 10 个服务骨架（先起 4 个：gateway/agent-core/iam/frontend）+ Vue 脚手架 + 双库建表 | 单 Agent 可流式对话，双库均能启动，服务可注册到 Nacos |
+| M1 骨架 | 1-2 周 | 10 个服务骨架（先起 enterprise-agent-gateway、enterprise-agent-core、enterprise-agent-iam、microservices-vue）+ Vue 脚手架 + 双库建表 | 单 Agent 可流式对话，双库均能启动，服务可注册到 Nacos |
 | M2 工具总线 | 3-4 周 | MCP Hub + 3 个真实工具 + 前端工具管理页 | 零代码注册，越权拦截 |
 | M3 RAG + 预览 | 5-6 周 | Python MCP Server（解析/OCR/向量化）+ 切分/混合检索 + FlyfishFileViewer 预览 | Recall@5 ≥0.8，预览首屏 ≤2s，跨语言链路可查 |
 | M4 记忆 + Redis | 7-8 周 | 短期/长期记忆 + Redis 全套 Key 落地 | 长会话不爆 Token，断线可续收 |
@@ -1743,7 +1728,7 @@ event: done       data: {"runId":"...","tokens":1234,"costMs":8600}
 - 早期没做检查点，进程重启丢整轮对话，后补 `agt_step`；
 - `agt_step` 没分区，3 个月成慢查询重灾区，后按月分区 + 归档；
 - 双库最初想靠"兼容模式"糊过去，被 upsert 语法打回，最终按 `databaseId` 分化；
-- 一开始把记忆也拆成独立微服务，结果每轮对话要跨服务调 3 次、事务边界断裂，最后并回 `agent-core`——**拆服务要按事务边界，不是按名词**。
+- 一开始把记忆也拆成独立微服务，结果每轮对话要跨服务调 3 次、事务边界断裂，最后并回 `enterprise-agent-core`——**拆服务要按事务边界，不是按名词**。
 - 第一版需求只有功能没有治理，客户评审直接问"谁能看哪些数据、越权怎么拦、成本怎么算"，才发现 70 条需求只够内部试用，补了 81 条治理需求才具备交付资格。
 
 ---

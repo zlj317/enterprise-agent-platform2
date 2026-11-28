@@ -12,8 +12,8 @@ import re
 
 # 基于当前文件解析路径，使生成器可以从任意工作目录运行。
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "backend/src/main/resources/db/demo/schema.sql"
-DATA = ROOT / "backend/src/main/resources/db/demo/data.sql"
+SOURCE = ROOT / "enterprise-agent-server/src/main/resources/db/demo/schema.sql"
+DATA = ROOT / "enterprise-agent-server/src/main/resources/db/demo/data.sql"
 # 提取索引标识符，用于抑制重复生成的索引语句。
 INDEX_NAMES = re.compile(r"idx_[a-z0-9_]+")
 
@@ -78,10 +78,10 @@ def main():
     schema = SOURCE.read_text(encoding="utf-8")
     data = DATA.read_text(encoding="utf-8")
     for dialect in ("mysql", "dm"):
-        directory = ROOT / f"backend/src/main/resources/db/migration/{dialect}"
+        directory = ROOT / f"enterprise-agent-server/src/main/resources/db/migration/{dialect}"
         directory.mkdir(parents=True, exist_ok=True)
         # 标记生成文件，提示维护人员应编辑标准演示结构而不是生成结果。
-        header = "-- 由 backend/src/main/resources/db/demo/schema.sql 生成\n"
+        header = "-- 由 enterprise-agent-server/src/main/resources/db/demo/schema.sql 生成\n"
         (directory / "V1__init.sql").write_text(header + adapt_sql(schema, dialect), encoding="utf-8")
         (directory / "V2__demo_data.sql").write_text(
             # 演示凭据和记录不能误用于生产环境，也不能被当作生产初始化数据。

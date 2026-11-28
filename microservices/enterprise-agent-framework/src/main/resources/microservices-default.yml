@@ -1,0 +1,98 @@
+# 所有 Servlet 业务服务共享的默认配置；各服务只覆盖名称、端口和领域参数。
+spring:
+  profiles:
+    default: demo
+  sql:
+    init:
+      # 演示脚本包含中文，显式指定 UTF-8，避免 Windows 默认 GBK 导致乱码。
+      encoding: UTF-8
+      # demo 自动建表；生产 Compose 必须覆盖为 never，由 MySQL 迁移脚本初始化。
+      mode: ${SPRING_SQL_INIT_MODE:always}
+      schema-locations: classpath:schema.sql,classpath:db/microservices/schema.sql
+      data-locations: classpath:data.sql
+  servlet:
+    multipart:
+      # 与单体版保持一致：单文件 200MB、单次批量请求 2GB。
+      max-file-size: ${MAX_FILE_SIZE:200MB}
+      max-request-size: ${MAX_REQUEST_SIZE:2GB}
+  datasource:
+    url: ${DB_URL:jdbc:h2:mem:${spring.application.name};MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
+    driver-class-name: ${DB_DRIVER:org.h2.Driver}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:false}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      config:
+        enabled: ${NACOS_CONFIG_ENABLED:false}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        file-extension: yaml
+  jackson:
+    default-property-inclusion: non_null
+management:
+  # 演示模式不依赖外部 Redis；生产部署必须显式开启 Redis 健康检查。
+  health:
+    redis:
+      enabled: ${REDIS_HEALTH_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+app:
+  service:
+    name: ${spring.application.name:microservice}
+    signing-secret: ${SERVICE_SIGNING_SECRET:enterprise-microservices-demo-secret-2026}
+    token-ttl-seconds: 60
+    # 演示模式通过签名 HTTP 模拟消息总线；生产 Profile 使用 RocketMQ。
+    peer-urls:
+      - http://127.0.0.1:18101
+      - http://127.0.0.1:18102
+      - http://127.0.0.1:18103
+      - http://127.0.0.1:18104
+      - http://127.0.0.1:18105
+      - http://127.0.0.1:18106
+      - http://127.0.0.1:18107
+      - http://127.0.0.1:18108
+  rocketmq:
+    namesrv: ${ROCKETMQ_NAMESRV:127.0.0.1:9876}
+  services:
+    enterprise-agent-iam: ${IAM_URL:http://127.0.0.1:18101}
+    enterprise-agent-core: ${AGENT_CORE_URL:http://127.0.0.1:18102}
+    enterprise-agent-mcp: ${MCP_URL:http://127.0.0.1:18103}
+    enterprise-agent-rag: ${RAG_URL:http://127.0.0.1:18104}
+    enterprise-agent-llm: ${MODEL_GATEWAY_URL:http://127.0.0.1:18105}
+    enterprise-agent-audit: ${AUDIT_URL:http://127.0.0.1:18106}
+    enterprise-agent-quota: ${QUOTA_URL:http://127.0.0.1:18107}
+    enterprise-agent-scheduler: ${SCHEDULER_URL:http://127.0.0.1:18108}
+  auth:
+    token-ttl-hours: 12
+    max-login-attempts: 5
+    lock-minutes: 15
+  runtime:
+    max-iterations: 6
+    token-budget: 8000
+    timeout-ms: 60000
+  rag:
+    storage-mode: ${RAG_STORAGE_MODE:local}
+    local-dir: ${RAG_LOCAL_DIR:./data/microservices-rag}
+    python-sidecar-url: ${RAG_SIDECAR_URL:http://127.0.0.1:18000}
+  model:
+    mode: ${MODEL_MODE:demo}
+    connect-timeout-ms: 10000
+    read-timeout-ms: 60000
+  mcp:
+    mode: ${MCP_MODE:demo}
+    connect-timeout-ms: 5000
+    read-timeout-ms: 15000

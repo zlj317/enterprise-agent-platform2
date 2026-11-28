@@ -1,0 +1,4 @@
+# RAG 服务的 Nacos 配置标识；MinIO 与 Python 旁路地址通过环境变量覆盖。
+spring:
+  application:
+    name: enterprise-agent-rag

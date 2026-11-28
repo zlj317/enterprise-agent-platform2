@@ -1,0 +1,65 @@
+{
+  "title": "Enterprise Agent Microservices",
+  "uid": "enterprise-agent-microservices",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-30m", "to": "now" },
+  "tags": ["enterprise", "agent", "microservices"],
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP 请求速率 / Request rate",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [{ "expr": "sum(rate(http_server_requests_seconds_count[5m])) by (service)", "legendFormat": "{{service}}", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "title": "HTTP 5xx 错误率 / 5xx ratio",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [] },
+      "targets": [{ "expr": "sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) by (service) / clamp_min(sum(rate(http_server_requests_seconds_count[5m])) by (service), 0.001)", "legendFormat": "{{service}}", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "title": "JVM 堆内存 / Heap used",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
+      "targets": [{ "expr": "sum(jvm_memory_used_bytes{area=\"heap\"}) by (service)", "legendFormat": "{{service}}", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "title": "进程 CPU / Process CPU",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0 }, "overrides": [] },
+      "targets": [{ "expr": "process_cpu_usage", "legendFormat": "{{service}}", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "title": "数据库连接 / HikariCP active",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [{ "expr": "hikaricp_connections_active", "legendFormat": "{{service}}", "refId": "A" }]
+    },
+    {
+      "id": 6,
+      "title": "JVM 线程 / Live threads",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [{ "expr": "jvm_threads_live_threads", "legendFormat": "{{service}}", "refId": "A" }]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+# 可选公共 Nacos 配置；Compose 使用环境变量保证确定性启动，需要配置中心时显式导入此文件。
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://mysql:3306/enterprise_agent_microservices?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    username: ${DB_USERNAME:agent}
+    password: ${DB_PASSWORD:change-me}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:change-me}
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:nacos:8848}
+      config:
+        server-addr: ${NACOS_SERVER_ADDR:nacos:8848}
+        file-extension: yaml
+app:
+  service:
+    signing-secret: ${SERVICE_SIGNING_SECRET:change-this-service-signing-secret}
+  rocketmq:
+    namesrv: ${ROCKETMQ_NAMESRV:rocketmq-namesrv:9876}
+  services:
+    enterprise-agent-iam: ${IAM_URL:http://enterprise-agent-iam:18101}
+    enterprise-agent-core: ${AGENT_CORE_URL:http://enterprise-agent-core:18102}
+    enterprise-agent-mcp: ${MCP_URL:http://enterprise-agent-mcp:18103}
+    enterprise-agent-rag: ${RAG_URL:http://enterprise-agent-rag:18104}
+    enterprise-agent-llm: ${MODEL_GATEWAY_URL:http://enterprise-agent-llm:18105}
+    enterprise-agent-audit: ${AUDIT_URL:http://enterprise-agent-audit:18106}
+    enterprise-agent-quota: ${QUOTA_URL:http://enterprise-agent-quota:18107}
+    enterprise-agent-scheduler: ${SCHEDULER_URL:http://enterprise-agent-scheduler:18108}

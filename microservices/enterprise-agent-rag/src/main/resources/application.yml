@@ -1,0 +1,30 @@
+# RAG 服务仅覆盖服务身份、端口和可选旁路，数据库及治理基础配置由公共 YAML 提供。
+spring:
+  # 导入所有 Servlet 业务服务共享的数据源、签名、服务目录和中间件配置。
+  config:
+    import: classpath:microservices-default.yml
+  # Nacos 注册、配置中心和链路追踪统一使用该服务名。
+  application:
+    name: enterprise-agent-rag
+server:
+  # 默认监听 18104，可通过 SERVER_PORT 覆盖以支持本机多环境并行。
+  port: ${SERVER_PORT:18104}
+app:
+  # RAG 域本地参数；授权和候选选择始终由 Java 服务负责。
+  rag:
+    # 本地纯 Java 演示默认关闭 Python，生产可通过环境变量启用无状态重排旁路。
+    sidecar-enabled: ${RAG_SIDECAR_ENABLED:false}
+    # 侧车基础地址，与单体版 8000 端口隔离，默认使用微服务 18000 端口。
+    sidecar-url: ${RAG_SIDECAR_URL:http://127.0.0.1:18000}
+    # 文档对象默认落本地目录，生产部署通过 MinIO 模式使用独立桶和卷。
+    storage-mode: ${RAG_STORAGE_MODE:local}
+    local-dir: ${RAG_LOCAL_DIR:./data/microservices-rag}
+    minio-endpoint: ${RAG_MINIO_ENDPOINT:http://127.0.0.1:19000}
+    minio-access-key: ${RAG_MINIO_ACCESS_KEY:}
+    minio-secret-key: ${RAG_MINIO_SECRET_KEY:}
+    minio-bucket: ${RAG_MINIO_BUCKET:rag-documents}
+    # 预览地址最长一小时，默认五分钟到期，避免长期暴露对象内容。
+    presign-seconds: ${RAG_PRESIGN_SECONDS:300}
+    max-file-size-mb: ${RAG_MAX_FILE_SIZE_MB:200}
+    max-batch-files: ${RAG_MAX_BATCH_FILES:500}
+    max-batch-size-mb: ${RAG_MAX_BATCH_SIZE_MB:2048}

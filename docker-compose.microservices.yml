@@ -1,0 +1,679 @@
+# 微服务版独立 Compose：项目名、端口、数据库、卷均与单体版隔离。
+name: enterprise-agent-microservices
+
+# 所有 Java 服务共享生产 Profile、MySQL、Redis、Nacos、RocketMQ、MinIO 和链路追踪配置。
+x-java-env: &java-env
+  SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+  # 生产数据库由 MySQL 入口执行 V1/V2/V3 初始化，禁止应用启动时重复执行 H2 SQL。
+  SPRING_SQL_INIT_MODE: ${SPRING_SQL_INIT_MODE:-never}
+  DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-enterprise_agent_microservices}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+  DB_USERNAME: ${MYSQL_USER:-agent}
+  DB_PASSWORD: ${MYSQL_PASSWORD:-MicroservicesDb@2026}
+  DB_DRIVER: com.mysql.cj.jdbc.Driver
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD:-RedisDemo@2026}
+  REDIS_DATABASE: ${REDIS_DATABASE:-1}
+  REDIS_HEALTH_ENABLED: "true"
+  NACOS_SERVER_ADDR: nacos:8848
+  NACOS_DISCOVERY_ENABLED: "true"
+  NACOS_CONFIG_ENABLED: "true"
+  ROCKETMQ_NAMESRV: rocketmq-namesrv:9876
+  SERVICE_SIGNING_SECRET: ${SERVICE_SIGNING_SECRET:-microservices-demo-signing-secret-2026-change-me}
+  # 内部调用使用 Compose DNS，避免公网网关绕过服务身份校验。
+  IAM_URL: http://enterprise-agent-iam:18101
+  AGENT_CORE_URL: http://enterprise-agent-core:18102
+  MCP_URL: http://enterprise-agent-mcp:18103
+  RAG_URL: http://enterprise-agent-rag:18104
+  MODEL_GATEWAY_URL: http://enterprise-agent-llm:18105
+  AUDIT_URL: http://enterprise-agent-audit:18106
+  QUOTA_URL: http://enterprise-agent-quota:18107
+  SCHEDULER_URL: http://enterprise-agent-scheduler:18108
+  # 模型与 MCP 默认使用确定性演示实现，live 模式才访问真实外部服务。
+  MODEL_MODE: ${MODEL_MODE:-demo}
+  MCP_MODE: ${MCP_MODE:-demo}
+  # 文档对象进入 MinIO 私有桶，Python 只承担无状态解析和重排。
+  RAG_STORAGE_MODE: ${RAG_STORAGE_MODE:-minio}
+  RAG_LOCAL_DIR: /app/data/rag
+  RAG_MINIO_ENDPOINT: http://minio:9000
+  RAG_MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+  RAG_MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-MinioDemo@2026}
+  RAG_MINIO_BUCKET: ${RAG_MINIO_BUCKET:-rag-documents}
+  RAG_SIDECAR_ENABLED: ${RAG_SIDECAR_ENABLED:-true}
+  RAG_SIDECAR_URL: http://enterprise-rag-python:8000
+  MAX_FILE_SIZE: ${MAX_FILE_SIZE:-200MB}
+  MAX_REQUEST_SIZE: ${MAX_REQUEST_SIZE:-2GB}
+  ENABLE_SKYWALKING: ${ENABLE_SKYWALKING:-true}
+  SW_COLLECTOR_BACKEND_SERVICE: skywalking-oap:11800
+
+# 初始化任务完成后再启动业务服务，避免数据库、主题、桶和配置中心发生启动竞争。
+x-java-dependencies: &java-dependencies
+  mysql:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  nacos-config-import:
+    condition: service_completed_successfully
+  rocketmq-topics:
+    condition: service_completed_successfully
+  minio-init:
+    condition: service_completed_successfully
+  enterprise-rag-python:
+    condition: service_healthy
+  skywalking-oap:
+    condition: service_healthy
+
+# Java 运行容器统一资源上限、重启策略、日志轮转和基础依赖。
+x-java-service: &java-service
+  restart: unless-stopped
+  init: true
+  environment: *java-env
+  depends_on: *java-dependencies
+  mem_limit: ${JAVA_SERVICE_MEMORY:-768m}
+  cpus: ${JAVA_SERVICE_CPUS:-1.0}
+  logging: &java-logging
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+# 中间件与静态服务也使用有界日志，避免长期运行写满磁盘。
+x-bounded-logging: &bounded-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  # MySQL 8.4 首次启动按顺序执行领域表、演示数据和微服务扩展表。
+  mysql:
+    image: mysql:8.4
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-MicroservicesRoot@2026}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-enterprise_agent_microservices}
+      MYSQL_USER: ${MYSQL_USER:-agent}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-MicroservicesDb@2026}
+      MYSQL_ROOT_HOST: "%"
+      TZ: Asia/Shanghai
+    ports:
+      - "${MYSQL_HOST_PORT:-13306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./enterprise-agent-server/src/main/resources/db/migration/mysql/V1__init.sql:/docker-entrypoint-initdb.d/10-v1-init.sql:ro
+      - ./enterprise-agent-server/src/main/resources/db/migration/mysql/V2__demo_data.sql:/docker-entrypoint-initdb.d/20-v2-demo.sql:ro
+      - ./deploy/microservices/mysql/V3__microservices.sql:/docker-entrypoint-initdb.d/30-v3-microservices.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    restart: unless-stopped
+    mem_limit: ${MYSQL_MEMORY:-1536m}
+    logging: *bounded-logging
+
+  # Redis 8 保存会话、限流窗口、幂等和临时计数；AOF 提供基础持久化。
+  redis:
+    image: redis:8-alpine
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --appendfsync everysec --requirepass "$$REDIS_PASSWORD"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-RedisDemo@2026}
+    ports:
+      - "${REDIS_HOST_PORT:-16379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+    restart: unless-stopped
+    mem_limit: ${REDIS_MEMORY:-512m}
+    logging: *bounded-logging
+
+  # Nacos 3.3 单机模式使用内置 Derby；仅用于本地或小型测试环境。
+  nacos:
+    image: nacos/nacos-server:v3.3.0
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+      TZ: Asia/Shanghai
+    ports:
+      - "${NACOS_HTTP_PORT:-18848}:8848"
+      - "${NACOS_GRPC_PORT:-18849}:9848"
+    volumes:
+      - nacos-data:/home/nacos/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8848/nacos/v1/console/health/readiness >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    restart: unless-stopped
+    mem_limit: ${NACOS_MEMORY:-1024m}
+    logging: *bounded-logging
+
+  # 配置导入仅使用 Python 标准库；失败时以非零退出阻止业务服务继续启动。
+  nacos-config-import:
+    image: python:3.12-alpine
+    command: ["python", "/config/import_configs.py"]
+    environment:
+      NACOS_SERVER_ADDR: http://nacos:8848
+      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
+      NACOS_GROUP: ${NACOS_GROUP:-DEFAULT_GROUP}
+      NACOS_USERNAME: ${NACOS_USERNAME:-}
+      NACOS_PASSWORD: ${NACOS_PASSWORD:-}
+    volumes:
+      - ./deploy/microservices/nacos:/config:ro
+    depends_on:
+      nacos:
+        condition: service_healthy
+    restart: "no"
+    mem_limit: 128m
+    logging: *bounded-logging
+
+  # NameServer 只暴露一个宿主端口；Broker 与 Java 客户端都在 Compose 网络内通信。
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.5.0
+    command: ["sh", "mqnamesrv"]
+    ports:
+      - "${ROCKETMQ_NAMESRV_PORT:-19876}:9876"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/9876'"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: ${ROCKETMQ_MEMORY:-768m}
+    logging: *bounded-logging
+
+  # 单 Broker 采用异步刷盘；生产需要主备、ACL 和独立 Namesrv 高可用。
+  rocketmq-broker:
+    image: apache/rocketmq:5.5.0
+    command: ["sh", "-c", "cp /config/broker.conf conf/broker.conf && exec sh mqbroker -c conf/broker.conf"]
+    environment:
+      NAMESRV_ADDR: rocketmq-namesrv:9876
+    ports:
+      - "${ROCKETMQ_BROKER_PORT:-19091}:10911"
+      - "${ROCKETMQ_BROKER_VIP_PORT:-19092}:10909"
+      - "${ROCKETMQ_BROKER_REPLY_PORT:-19093}:10912"
+    volumes:
+      - ./deploy/microservices/rocketmq/broker.conf:/config/broker.conf:ro
+      - rocketmq-data:/home/rocketmq/store
+    depends_on:
+      rocketmq-namesrv:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/10911'"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+      start_period: 40s
+    restart: unless-stopped
+    mem_limit: ${ROCKETMQ_MEMORY:-768m}
+    logging: *bounded-logging
+
+  # 主题初始化复用官方 Broker 镜像，版本目录由启动脚本自动定位。
+  rocketmq-topics:
+    image: apache/rocketmq:5.5.0
+    command: ["sh", "/config/init-topics.sh"]
+    environment:
+      ROCKETMQ_NAMESRV: rocketmq-namesrv:9876
+      ROCKETMQ_CLUSTER: enterprise-agent-cluster
+    volumes:
+      - ./deploy/microservices/rocketmq/init-topics.sh:/config/init-topics.sh:ro
+    depends_on:
+      rocketmq-broker:
+        condition: service_healthy
+    restart: "no"
+    mem_limit: 256m
+    logging: *bounded-logging
+
+  # MinIO 官方容器仓库已停止公开分发，因此从固定官方源码 release 构建。
+  minio:
+    build:
+      context: .
+      dockerfile: deploy/microservices/minio/Dockerfile
+    image: enterprise-agent-microservices-minio:local
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-MinioDemo@2026}
+    ports:
+      - "${MINIO_API_PORT:-19000}:9000"
+      - "${MINIO_CONSOLE_PORT:-19001}:9001"
+    volumes:
+      - minio-data:/data
+    restart: unless-stopped
+    mem_limit: ${MINIO_MEMORY:-512m}
+    logging: *bounded-logging
+
+  # 初始化私有 RAG 文档桶；任务完成后立即退出，不会常驻占用资源。
+  minio-init:
+    image: enterprise-agent-microservices-minio:local
+    entrypoint: ["/bin/sh", "/usr/local/bin/init-bucket.sh"]
+    environment:
+      MINIO_HOST: minio
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-MinioDemo@2026}
+      RAG_BUCKET: ${RAG_MINIO_BUCKET:-rag-documents}
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    mem_limit: 128m
+    logging: *bounded-logging
+
+  # SkyWalking 11 已移除 H2；BanyanDB 0.11 是 OAP 11.1 的兼容存储。
+  banyandb:
+    image: apache/skywalking-banyandb:0.11.0
+    command: ["standalone"]
+    environment:
+      BYDB_MEASURE_ROOT_PATH: /data/measure
+      BYDB_STREAM_ROOT_PATH: /data/stream
+      BYDB_TRACE_ROOT_PATH: /data/trace
+      BYDB_PROPERTY_ROOT_PATH: /data/property
+      BYDB_SCHEMA_SERVER_ROOT_PATH: /data/schema
+    volumes:
+      - banyandb-data:/data
+    expose:
+      - "17912"
+      - "17913"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:17913/ >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 45s
+    restart: unless-stopped
+    mem_limit: ${BANYANDB_MEMORY:-768m}
+    logging: *bounded-logging
+
+  # OAP 接收 Java Agent 的 gRPC 追踪，并为 Horizon 提供查询和管理接口。
+  skywalking-oap:
+    image: apache/skywalking-oap-server:11.1.0-java21
+    environment:
+      SW_STORAGE: banyandb
+      SW_STORAGE_BANYANDB_TARGETS: banyandb:17912
+      SW_HEALTH_CHECKER: default
+      JAVA_TOOL_OPTIONS: -Xms512m -Xmx1536m
+    ports:
+      - "${SKYWALKING_OAP_PORT:-11800}:11800"
+    expose:
+      - "11800"
+      - "12800"
+      - "17128"
+    depends_on:
+      banyandb:
+        condition: service_healthy
+    healthcheck:
+      # 镜像没有 curl/wget/nc，使用 Bash 内置 TCP 探测查询端口。
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/12800'"]
+      interval: 15s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+    restart: unless-stopped
+    mem_limit: ${SKYWALKING_OAP_MEMORY:-2048m}
+    logging: *bounded-logging
+
+  # Horizon 1.0 是 OAP 11 的原生 UI；本地账号密码哈希只用于演示。
+  skywalking-ui:
+    image: apache/skywalking-ui:horizon-1.0.0
+    environment:
+      HORIZON_OAP_QUERY_URL: http://skywalking-oap:12800
+      HORIZON_OAP_ADMIN_URL: http://skywalking-oap:17128
+      HORIZON_AUTH_LOCAL_USERS: ${HORIZON_AUTH_LOCAL_USERS:-[]}
+    ports:
+      - "${SKYWALKING_UI_PORT:-18081}:8081"
+    depends_on:
+      skywalking-oap:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/api/auth/health >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: ${SKYWALKING_UI_MEMORY:-512m}
+    logging: *bounded-logging
+
+  # Prometheus 只采集九个 Java 服务的 Actuator 指标。
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./deploy/microservices/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-19090}:9090"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9090/-/healthy >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    mem_limit: ${PROMETHEUS_MEMORY:-512m}
+    logging: *bounded-logging
+
+  # Grafana 启动时自动加载 Prometheus 数据源和平台仪表盘。
+  grafana:
+    image: grafana/grafana:12.0.2
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-Admin@123}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./deploy/microservices/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/microservices/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-13000}:3000"
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    mem_limit: ${GRAFANA_MEMORY:-512m}
+    logging: *bounded-logging
+
+  # Python 边车在微服务网络中使用独立服务名和 18000 宿主端口。
+  enterprise-rag-python:
+    build: ./enterprise-rag-python
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "${RAG_SIDECAR_HOST_PORT:-18000}:8000"
+    restart: unless-stopped
+    mem_limit: ${RAG_SIDECAR_MEMORY:-512m}
+    logging: *bounded-logging
+
+  # 网关只信任 Nginx 转发头；公网部署还应限制 18080 的直接访问。
+  enterprise-agent-gateway:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: deploy/microservices/Dockerfile
+      args:
+        SERVICE_MODULE: enterprise-agent-gateway
+        SERVICE_JAR: enterprise-agent-gateway-1.0.0.jar
+        SERVER_PORT: "18080"
+    image: enterprise-agent-microservices-gateway:local
+    environment:
+      <<: *java-env
+      SPRING_CONFIG_IMPORT: optional:nacos:enterprise-agent-common.yaml,optional:nacos:enterprise-agent-gateway.yaml
+      SERVER_PORT: "18080"
+      IAM_URI: lb://enterprise-agent-iam
+      AGENT_URI: lb://enterprise-agent-core
+      MCP_URI: lb://enterprise-agent-mcp
+      RAG_URI: lb://enterprise-agent-rag
+      MODEL_URI: lb://enterprise-agent-llm
+      AUDIT_URI: lb://enterprise-agent-audit
+      QUOTA_URI: lb://enterprise-agent-quota
+      SCHEDULER_URI: lb://enterprise-agent-scheduler
+      SW_AGENT_NAME: enterprise-agent-gateway
+      LOGGING_FILE_NAME: /app/logs/enterprise-agent-gateway.log
+      DEPLOYMENT_MODE: microservices
+      GATEWAY_ALLOWED_ORIGINS: ${GATEWAY_ALLOWED_ORIGINS:-http://localhost:5174,http://127.0.0.1:5174}
+      GATEWAY_RATE_LIMIT_ENABLED: ${GATEWAY_RATE_LIMIT_ENABLED:-true}
+      GATEWAY_RATE_LIMIT_FAIL_CLOSED: ${GATEWAY_RATE_LIMIT_FAIL_CLOSED:-true}
+      GATEWAY_TRUST_FORWARDED_HEADERS: ${GATEWAY_TRUST_FORWARDED_HEADERS:-true}
+      MYSQL_TOPOLOGY_ENDPOINT: mysql:3306
+      REDIS_TOPOLOGY_ENDPOINT: redis:6379
+      ROCKETMQ_TOPOLOGY_ENDPOINT: rocketmq-namesrv:9876
+      MINIO_TOPOLOGY_ENDPOINT: http://minio:9000
+      NACOS_TOPOLOGY_ENDPOINT: http://nacos:8848
+      SKYWALKING_TOPOLOGY_ENDPOINT: http://skywalking-ui:8081
+      PROMETHEUS_TOPOLOGY_ENDPOINT: http://prometheus:9090
+      GRAFANA_TOPOLOGY_ENDPOINT: http://grafana:3000
+    depends_on:
+      <<: *java-dependencies
+      enterprise-agent-iam:
+        condition: service_healthy
+    ports:
+      - "${GATEWAY_HOST_PORT:-18080}:18080"
+    volumes:
+      - gateway-logs:/app/logs
+    logging: *java-logging
+
+  # IAM：登录、租户组织权限、审批和服务身份内省。
+  enterprise-agent-iam:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: deploy/microservices/Dockerfile
+      args:
+        SERVICE_MODULE: enterprise-agent-iam
+        SERVICE_JAR: enterprise-agent-iam-1.0.0.jar
+        SERVER_PORT: "18101"
+    image: enterprise-agent-microservices-iam:local
+    environment:
+      <<: *java-env
+      SPRING_CONFIG_IMPORT: classpath:microservices-default.yml,optional:nacos:enterprise-agent-common.yaml,optional:nacos:enterprise-agent-iam.yaml
+      SERVER_PORT: "18101"
+      SW_AGENT_NAME: enterprise-agent-iam
+      LOGGING_FILE_NAME: /app/logs/enterprise-agent-iam.log
+    ports:
+      - "${IAM_HOST_PORT:-18101}:18101"
+    volumes:
+      - iam-logs:/app/logs
+    logging: *java-logging
+
+  # Agent 编排域：应用、会话、运行、步骤、记忆、评测和 SSE 持久化事件的唯一编排主控。
+  enterprise-agent-core:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: deploy/microservices/Dockerfile
+      args:
+        SERVICE_MODULE: enterprise-agent-core
+        SERVICE_JAR: enterprise-agent-core-1.0.0.jar
+        SERVER_PORT: "18102"
+    image: enterprise-agent-microservices-core:local
+    environment:
+      <<: *java-env
+      SPRING_CONFIG_IMPORT: classpath:microservices-default.yml,optional:nacos:enterprise-agent-common.yaml,optional:nacos:enterprise-agent-core.yaml
+      SERVER_PORT: "18102"
+      SW_AGENT_NAME: enterprise-agent-core
+      LOGGING_FILE_NAME: /app/logs/enterprise-agent-core.log
+    ports:
+      - "${AGENT_HOST_PORT:-18102}:18102"
+    volumes:
+      - enterprise-agent-core-logs:/app/logs
+    logging: *java-logging
+
+  # MCP 工具域：工具注册、Schema、授权、审批物化、限流、幂等和调用日志。
+  enterprise-agent-mcp:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: deploy/microservices/Dockerfile
+      args:
+        SERVICE_MODULE: enterprise-agent-mcp
+        SERVICE_JAR: enterprise-agent-mcp-1.0.0.jar
+        SERVER_PORT: "18103"
+    image: enterprise-agent-microservices-mcp:local
+    environment:
+      <<: *java-env
+      SPRING_CONFIG_IMPORT: classpath:microservices-default.yml,optional:nacos:enterprise-agent-common.yaml,optional:nacos:enterprise-agent-mcp.yaml
+      SERVER_PORT: "18103"
+      SW_AGENT_NAME: enterprise-agent-mcp
+      LOGGING_FILE_NAME: /app/logs/enterprise-agent-mcp.log
+    ports:
+      - "${MCP_HOST_PORT:-18103}:18103"
+    volumes:
+      - mcp-logs:/app/logs
+    logging: *java-logging
+
+  # RAG Java 服务：文档、切片、检索、MinIO、签名预览和 Python 旁路。
+  enterprise-agent-rag:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: deploy/microservices/Dockerfile
+      args:
+        SERVICE_MODULE: enterprise-agent-rag
+        SERVICE_JAR: enterprise-agent-rag-1.0.0.jar
+        SERVER_PORT: "18104"
+    image: enterprise-agent-microservices-rag:local
+    environment:
+      <<: *java-env
+      SPRING_CONFIG_IMPORT: classpath:microservices-default.yml,optional:nacos:enterprise-agent-common.yaml,optional:nacos:enterprise-agent-rag.yaml
+      SERVER_PORT: "18104"
+      SW_AGENT_NAME: enterprise-agent-rag
+      LOGGING_FILE_NAME: /app/logs/enterprise-agent-rag.log
+    ports:
+      - "${RAG_HOST_PORT:-18104}:18104"
+    volumes:
+      - rag-data:/app/data/rag
+      - rag-logs:/app/logs
+    logging: *java-logging
+
+  # LLM 模型域：模型池、路由降级、流式契约和 Token 用量唯一写入。
+  enterprise-agent-llm:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: deploy/microservices/Dockerfile
+      args:
+        SERVICE_MODULE: enterprise-agent-llm
+        SERVICE_JAR: enterprise-agent-llm-1.0.0.jar
+        SERVER_PORT: "18105"
+    image: enterprise-agent-microservices-llm:local
+    environment:
+      <<: *java-env
+      SPRING_CONFIG_IMPORT: classpath:microservices-default.yml,optional:nacos:enterprise-agent-common.yaml,optional:nacos:enterprise-agent-llm.yaml
+      SERVER_PORT: "18105"
+      SW_AGENT_NAME: enterprise-agent-llm
+      LOGGING_FILE_NAME: /app/logs/enterprise-agent-llm.log
+    ports:
+      - "${MODEL_HOST_PORT:-18105}:18105"
+    volumes:
+      - llm-logs:/app/logs
+    logging: *java-logging
+
+  # 审计域：哈希链审计、三段风控、脱敏、水印、导出和合规。
+  enterprise-agent-audit:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: deploy/microservices/Dockerfile
+      args:
+        SERVICE_MODULE: enterprise-agent-audit
+        SERVICE_JAR: enterprise-agent-audit-1.0.0.jar
+        SERVER_PORT: "18106"
+    image: enterprise-agent-microservices-audit:local
+    environment:
+      <<: *java-env
+      SPRING_CONFIG_IMPORT: classpath:microservices-default.yml,optional:nacos:enterprise-agent-common.yaml,optional:nacos:enterprise-agent-audit.yaml
+      SERVER_PORT: "18106"
+      SW_AGENT_NAME: enterprise-agent-audit
+      LOGGING_FILE_NAME: /app/logs/enterprise-agent-audit.log
+    ports:
+      - "${AUDIT_HOST_PORT:-18106}:18106"
+    volumes:
+      - audit-logs:/app/logs
+    logging: *java-logging
+
+  # 配额域：配额预占、结算、释放、Redis 计数、账单和聚合投影。
+  enterprise-agent-quota:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: deploy/microservices/Dockerfile
+      args:
+        SERVICE_MODULE: enterprise-agent-quota
+        SERVICE_JAR: enterprise-agent-quota-1.0.0.jar
+        SERVER_PORT: "18107"
+    image: enterprise-agent-microservices-quota:local
+    environment:
+      <<: *java-env
+      SPRING_CONFIG_IMPORT: classpath:microservices-default.yml,optional:nacos:enterprise-agent-common.yaml,optional:nacos:enterprise-agent-quota.yaml
+      SERVER_PORT: "18107"
+      SW_AGENT_NAME: enterprise-agent-quota
+      LOGGING_FILE_NAME: /app/logs/enterprise-agent-quota.log
+    ports:
+      - "${QUOTA_HOST_PORT:-18107}:18107"
+    volumes:
+      - quota-logs:/app/logs
+    logging: *java-logging
+
+  # 调度域：生命周期、审批超时、文档任务、看板聚合、Webhook 和补偿。
+  enterprise-agent-scheduler:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: deploy/microservices/Dockerfile
+      args:
+        SERVICE_MODULE: enterprise-agent-scheduler
+        SERVICE_JAR: enterprise-agent-scheduler-1.0.0.jar
+        SERVER_PORT: "18108"
+    image: enterprise-agent-microservices-scheduler:local
+    environment:
+      <<: *java-env
+      SPRING_CONFIG_IMPORT: classpath:microservices-default.yml,optional:nacos:enterprise-agent-common.yaml,optional:nacos:enterprise-agent-scheduler.yaml
+      SERVER_PORT: "18108"
+      SW_AGENT_NAME: enterprise-agent-scheduler
+      LOGGING_FILE_NAME: /app/logs/enterprise-agent-scheduler.log
+    ports:
+      - "${SCHEDULER_HOST_PORT:-18108}:18108"
+    volumes:
+      - scheduler-logs:/app/logs
+    logging: *java-logging
+
+  # 独立微服务前端只代理到网关，不复用单体 Nginx 配置或 5173 端口。
+  microservices-vue:
+    build:
+      context: .
+      dockerfile: microservices-vue/Dockerfile
+    image: microservices-vue:local
+    ports:
+      - "${FRONTEND_HOST_PORT:-5174}:80"
+    depends_on:
+      enterprise-agent-gateway:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *bounded-logging
+
+# 所有命名卷使用微服务项目前缀；docker compose down 默认保留，down -v 才删除。
+volumes:
+  mysql-data:
+  redis-data:
+  nacos-data:
+  rocketmq-data:
+  minio-data:
+  banyandb-data:
+  prometheus-data:
+  grafana-data:
+  rag-data:
+  gateway-logs:
+  iam-logs:
+  enterprise-agent-core-logs:
+  mcp-logs:
+  rag-logs:
+  llm-logs:
+  audit-logs:
+  quota-logs:
+  scheduler-logs:

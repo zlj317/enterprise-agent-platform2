@@ -217,20 +217,34 @@ def main():
     assert all(item["parse_status"] == "READY" for item in finished["documents"])
     summary["workflow"] = {"taskId": task_id, "documents": len(files), "state": finished["state"]}
 
-    expect(
+    # 每次创建独立的大文档任务验证取消路径，避免重复执行时消耗固定演示任务。
+    cancel_raw, cancel_type = multipart_files([
+        (prefix + "-cancel.txt", ("Cancellation workflow for " + run_key + ".\n" + line * 6000).encode("utf-8"))
+    ])
+    cancel_upload = expect(
         "POST",
-        "/api/v1/workflows/14001/pause",
+        "/api/v1/kb/datasets/10001/documents",
         token=admin_token,
-        headers={"Idempotency-Key": "smoke-seed-pause-" + run_key},
+        raw=cancel_raw,
+        content_type=cancel_type,
+        headers={"Idempotency-Key": "smoke-cancel-upload-" + run_key},
     )
+    cancel_task_id = cancel_upload["taskId"]
+    paused_cancel = expect(
+        "POST",
+        f"/api/v1/workflows/{cancel_task_id}/pause",
+        token=admin_token,
+        headers={"Idempotency-Key": "smoke-cancel-pause-" + run_key},
+    )
+    assert paused_cancel["state"] == "PAUSED", paused_cancel
     cancelled = expect(
         "POST",
-        "/api/v1/workflows/14001/cancel",
+        f"/api/v1/workflows/{cancel_task_id}/cancel",
         token=admin_token,
-        headers={"Idempotency-Key": "smoke-seed-cancel-" + run_key},
+        headers={"Idempotency-Key": "smoke-cancel-" + run_key},
     )
     assert cancelled["state"] == "CANCELLED"
-    summary["workflowCancel"] = True
+    summary["workflowCancel"] = {"taskId": cancel_task_id, "state": cancelled["state"]}
 
     # 创建运行时传入不存在的会话必须返回 404，不能产生孤立消息。
     missing_session_status, _ = request(

@@ -1,0 +1,4 @@
+# 配额服务的 Nacos 配置标识；配额、预占和账单由本服务独占写入。
+spring:
+  application:
+    name: enterprise-agent-quota

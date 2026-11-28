@@ -1,0 +1,7 @@
+spring:
+  config:
+    import: classpath:microservices-default.yml
+  application:
+    name: enterprise-agent-llm
+server:
+  port: ${SERVER_PORT:18105}

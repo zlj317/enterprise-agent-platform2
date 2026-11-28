@@ -1,0 +1,7 @@
+spring:
+  config:
+    import: classpath:microservices-default.yml
+  application:
+    name: enterprise-agent-audit
+server:
+  port: ${SERVER_PORT:18106}

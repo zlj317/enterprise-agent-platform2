@@ -1,0 +1,4 @@
+# 调度服务的 Nacos 配置标识；自动任务开关通过 SCHEDULER_ENABLED 控制。
+spring:
+  application:
+    name: enterprise-agent-scheduler

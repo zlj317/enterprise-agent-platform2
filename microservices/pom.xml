@@ -3,7 +3,7 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <!-- 统一继承 Boot 版本，微服务工程不引用 backend 模块或其 Java 包。 -->
+    <!-- 统一继承 Boot 版本，微服务工程不引用 enterprise-agent-server 模块或其 Java 包。 -->
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
@@ -11,26 +11,26 @@
         <relativePath/>
     </parent>
     <groupId>com.railway</groupId>
-    <artifactId>agent-platform-microservices</artifactId>
+    <artifactId>enterprise-agent-dependencies</artifactId>
     <version>1.0.0</version>
     <packaging>pom</packaging>
-    <name>Railway Agent Platform Microservices</name>
+    <name>Enterprise Agent Dependencies and Modules</name>
     <description>Independent ten-service deployment of the enterprise Agent platform</description>
 
     <modules>
         <!-- 契约层保持纯 Java，网关与业务服务均可依赖。 -->
-        <module>common-contract</module>
+        <module>enterprise-agent-contract</module>
         <!-- Servlet 业务服务共享基础设施，网关不依赖此模块以避免混入 MVC。 -->
-        <module>service-common</module>
-        <module>openapi-gateway</module>
-        <module>iam-service</module>
-        <module>agent-core</module>
-        <module>mcp-bus</module>
-        <module>rag-service</module>
-        <module>model-gateway</module>
-        <module>audit-security</module>
-        <module>resource-quota</module>
-        <module>job-scheduler</module>
+        <module>enterprise-agent-framework</module>
+        <module>enterprise-agent-gateway</module>
+        <module>enterprise-agent-iam</module>
+        <module>enterprise-agent-core</module>
+        <module>enterprise-agent-mcp</module>
+        <module>enterprise-agent-rag</module>
+        <module>enterprise-agent-llm</module>
+        <module>enterprise-agent-audit</module>
+        <module>enterprise-agent-quota</module>
+        <module>enterprise-agent-scheduler</module>
     </modules>
 
     <properties>

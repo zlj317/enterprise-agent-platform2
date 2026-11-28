@@ -1,0 +1,19 @@
+# 调度服务只覆盖服务身份、端口和调度参数，数据库与中间件默认值来自 enterprise-agent-framework。
+spring:
+  config:
+    import: classpath:microservices-default.yml
+  application:
+    name: enterprise-agent-scheduler
+server:
+  port: ${SERVER_PORT:18108}
+  forward-headers-strategy: framework
+app:
+  scheduler:
+    # 生产可关闭自动任务而保留手动触发接口，便于维护窗口排空。
+    enabled: ${SCHEDULER_ENABLED:true}
+    stuck-task-minutes: ${SCHEDULER_STUCK_TASK_MINUTES:30}
+    connect-timeout-ms: ${WEBHOOK_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${WEBHOOK_READ_TIMEOUT_MS:10000}
+    delivery-batch-size: ${WEBHOOK_DELIVERY_BATCH_SIZE:20}
+    # 仅本地联调用例显式开启；生产环境保持 false，阻断回环和私网 SSRF。
+    allow-private-webhooks: ${WEBHOOK_ALLOW_PRIVATE:false}

@@ -1,0 +1,4 @@
+# IAM 服务的 Nacos 配置标识；生产秘密不写入配置中心。
+spring:
+  application:
+    name: enterprise-agent-iam

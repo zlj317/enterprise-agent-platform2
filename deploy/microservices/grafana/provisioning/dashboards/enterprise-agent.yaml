@@ -1,0 +1,12 @@
+# 仪表盘文件由部署卷提供，Grafana 启动时自动发现。
+apiVersion: 1
+providers:
+  - name: enterprise-agent
+    orgId: 1
+    folder: Enterprise Agent
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
